@@ -173,7 +173,7 @@ export class Brain {
 
   client(apiKey) {
     if (!this._client || this._key !== apiKey) {
-      this._client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+      this._client = newClient(apiKey);
       this._key = apiKey;
     }
     return this._client;
@@ -324,6 +324,17 @@ export function isAbort(err) {
 }
 
 // Turns an error into something Jarvis can say.
+// Anthropic's API keys go in the x-api-key header. The SDK would send them as
+// "Authorization: Bearer" instead, which the API doesn't accept for these keys.
+export function newClient(apiKey, extra = {}) {
+  return new Anthropic({
+    apiKey: null,
+    defaultHeaders: { "x-api-key": apiKey },
+    dangerouslyAllowBrowser: true,
+    ...extra,
+  });
+}
+
 export const isAuthError = (err) => err instanceof Anthropic.AuthenticationError;
 
 // Common copy-and-paste mistakes, spotted without asking the server.
@@ -350,7 +361,7 @@ export async function checkKey(apiKey, model) {
   if (!apiKey) return { ok: false, message: "No key yet. Paste your API key." };
   const problem = keyProblem(apiKey);
   try {
-    const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 0, timeout: 15000 });
+    const client = newClient(apiKey, { maxRetries: 0, timeout: 15000 });
     await client.models.retrieve(model);
     return { ok: true, message: "Key works ✓" };
   } catch (err) {
