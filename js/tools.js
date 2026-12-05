@@ -34,7 +34,7 @@ export const toolHooks = {
 export class ToolError extends Error {}
 
 // ---------------------------------------------------------------------------
-// Tool definitions sent to Claude. Keep this array stable: a conversation's
+// Tool definitions sent to the model. Keep this array stable: a conversation's
 // tool set must not change while it runs (see brain.js).
 
 const str = (description) => ({ type: "string", description });

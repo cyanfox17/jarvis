@@ -2,7 +2,7 @@
 
 import { store, ANDROID_STARTERS } from "./store.js";
 import { Listener, Speaker, canListen, canSpeak, VoiceUnavailableError } from "./speech.js";
-import { Brain, MODELS, describeError, isAbort, isAuthError, checkKey, keyProblem, maskKey } from "./brain.js";
+import { Brain, describeError, isAbort, isAuthError, checkKey, keyProblem, maskKey, modelOptions, NOTE_PREFIX } from "./brain.js";
 import { toolHooks, fmtDuration, platform, tryOpen } from "./tools.js";
 import { IPHONE_RECIPES, shortcutLink } from "./shortcuts.js";
 
@@ -165,14 +165,19 @@ function addAction({ label, href, onClick }) {
 
 function renderHistory() {
   const c = store.getConversation();
-  if (!c?.messages?.length) return;
+  if (c?.provider !== "gemini" || !c.messages?.length) return;
   const items = [];
   for (const m of c.messages) {
-    if (m.role === "user" && Array.isArray(m.content)) {
-      const t = m.content.filter((b) => b.type === "text" && !b.text.startsWith("<context>")).map((b) => b.text).join(" ");
+    const texts = (m.parts || []).filter((p) => typeof p.text === "string");
+    if (m.role === "user") {
+      const t = texts
+        .filter((p) => !p.text.startsWith("<context>") && !p.text.startsWith(NOTE_PREFIX))
+        .map((p) => p.text)
+        .join(" ")
+        .trim();
       if (t) items.push(["user", t]);
-    } else if (m.role === "assistant" && Array.isArray(m.content)) {
-      const t = m.content.filter((b) => b.type === "text").map((b) => b.text).join(" ").trim();
+    } else if (m.role === "model") {
+      const t = texts.map((p) => p.text).join("").trim();
       if (t) items.push(["jarvis", t]);
     }
   }
@@ -680,6 +685,12 @@ async function runKeyCheck() {
   if (!k) return renderKeyStatus("No key yet. Paste your API key.", "bad");
   renderKeyStatus(`Checking ${maskKey(k)}…`);
   const r = await checkKey(k, settings.model);
+  // The check can switch to another model, so bring the Settings menu up to date.
+  const now = store.getSettings();
+  if (now.model !== settings.model) {
+    settings = now;
+    fillSelect($("#s-model"), modelOptions(now.model), now.model);
+  }
   renderKeyStatus(`${maskKey(k)}: ${r.message}`, r.ok ? "ok" : r.ok === false ? "bad" : "");
 }
 
@@ -702,8 +713,7 @@ function openSettings({ checkKey: check = false } = {}) {
   settings = store.getSettings();
   $("#s-key").value = settings.apiKey;
   renderKeyStatus();
-  fillSelect($("#s-model"), MODELS.map((m) => [m.id, m.label]), settings.model);
-  $("#s-effort").value = settings.effort;
+  fillSelect($("#s-model"), modelOptions(settings.model), settings.model);
   $("#s-serious").checked = settings.mode === "serious";
   $("#s-name").value = settings.userName;
   $("#s-title").value = settings.title;
@@ -726,7 +736,6 @@ function saveSettingsFromForm() {
     ...store.getSettings(),
     apiKey: $("#s-key").value.trim(),
     model: $("#s-model").value,
-    effort: $("#s-effort").value,
     userName: $("#s-name").value.trim(),
     title: $("#s-title").value.trim() || "sir",
     speak: $("#s-speak").checked,

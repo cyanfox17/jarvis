@@ -1,8 +1,8 @@
 # Jarvis
 
-A voice assistant for your phone. Tap the reactor, talk, and Jarvis answers out loud and acts on your phone. It runs on Claude.
+A voice assistant for your phone. Tap the reactor, talk, and Jarvis answers out loud and acts on your phone. It runs on Google Gemini.
 
-It's a web app you install to your home screen (iPhone or Android). There's no App Store build and no server. Your API key, memories and conversation stay on the phone, and requests go straight from the phone to Anthropic.
+It's a web app you install to your home screen (iPhone or Android). There's no App Store build and no server. Your API key, memories and conversation stay on the phone, and requests go straight from the phone to Google.
 
 ## What it can do
 
@@ -25,7 +25,7 @@ It's a web app you install to your home screen (iPhone or Android). There's no A
 2. **Open the URL on your phone.**
    - **iPhone:** open it in Safari, tap Share, then Add to Home Screen.
    - **Android:** open it in Chrome, tap ⋮, then Install app.
-3. **Add your API key.** Get an Anthropic API key at [platform.claude.com](https://platform.claude.com) under API keys and paste it when Jarvis asks. Jarvis checks it with Anthropic before saving it. Usage is billed to that API account. If the key is ever rejected, open **Settings → Check key**. It shows the start and end of the saved key and says whether it was cut off, pasted twice, or isn't an API key. **Paste key** replaces the saved key with the one on your clipboard.
+3. **Add your API key.** Get a Gemini API key at [aistudio.google.com](https://aistudio.google.com) under **Get API key**, and paste it when Jarvis asks. Jarvis checks it with Google before saving it. If the key is ever rejected, open **Settings → Check key**. It says whether the key was cut off, pasted twice, or isn't a Gemini key. **Paste key** replaces the saved key with the one on your clipboard. Google's free tier has limits and its own terms, which you can read in Google AI Studio.
 4. **Allow the microphone** the first time you tap the reactor.
 
 ## Phone control: automations
@@ -81,8 +81,8 @@ Phones only let apps open other apps in response to a tap, and Safari only lets 
 ## Privacy
 
 - The API key, memories, automations and current conversation are stored in the phone's browser storage (`localStorage`). **Settings → Erase all Jarvis data** removes everything.
-- Requests go from the phone to `api.anthropic.com`. Weather lookups go to Open-Meteo (no account or key). Webhooks go to the URLs you configure.
-- Anyone who can unlock your phone and open the app can use your API key. Set a spending limit on the key in the Claude Console.
+- Requests go from the phone to `generativelanguage.googleapis.com`. Weather lookups go to Open-Meteo (no account or key). Webhooks go to the URLs you configure.
+- Anyone who can unlock your phone and open the app can use your API key. Google's free tier has its own limits and terms, so check them in Google AI Studio.
 
 ## How it works
 
@@ -91,23 +91,14 @@ Phones only let apps open other apps in response to a tap, and Safari only lets 
 | `index.html`, `css/style.css` | The HUD: arc-reactor button, conversation log, settings sheet |
 | `js/app.js` | Voice loop, UI, settings |
 | `js/speech.js` | Speech recognition and sentence-by-sentence text-to-speech |
-| `js/brain.js` | Claude conversation: streaming, the tool loop, modes, error recovery |
+| `js/brain.js` | Gemini conversation: streaming, the tool loop, modes, error recovery |
 | `js/tools.js` | Phone-control tools and their definitions |
 | `js/shortcuts.js` | iPhone Shortcuts recipes shown in the setup guide |
 | `js/store.js` | Local storage |
 | `sw.js`, `manifest.webmanifest` | Offline support and home-screen install |
-| `vendor/anthropic.js` | The Anthropic TypeScript SDK, bundled for the browser |
 
-The default model is Claude Opus 5.5 at low effort so voice replies come back quickly. Settings lets you pick Claude Sonnet 5.5 or Haiku 5.5, and a deeper response setting. Web search runs server-side. If the model declines a request, the API retries it on a fallback model automatically (Opus and Sonnet only).
+The default model is Gemini 2.5 Flash. Settings lists the models your key can use. Replies stream in as they are written.
 
-Each conversation is append-only. Its system prompt is fixed when the conversation starts, and later changes are appended as system messages; this applies to mode switches, memories, automations and your name. That keeps the prompt cache warm and earlier reasoning valid. After 3 hours idle, or when you tap **+**, a new conversation starts.
-
-### Rebuilding the SDK bundle
-
-```sh
-npm install
-npm run build    # writes vendor/anthropic.js
-npm run serve    # local preview at http://localhost:8080
-```
+Each conversation is append-only. Its system prompt is fixed when the conversation starts, and later changes are appended as notes; this applies to mode switches, memories, automations and your name. That keeps the prompt cache warm and earlier reasoning valid. After 3 hours idle, or when you tap **+**, a new conversation starts.
 
 On a phone, the microphone only works over HTTPS, so test on the hosted URL.

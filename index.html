@@ -81,23 +81,16 @@
 
         <section>
           <h3>Connection</h3>
-          <label>Anthropic API key
-            <input type="password" id="s-key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+          <label>Gemini API key
+            <input type="password" id="s-key" placeholder="AIza…" autocomplete="off" spellcheck="false" />
           </label>
           <div class="btn-row">
             <button type="button" id="btn-paste-key" class="btn">Paste key</button>
             <button type="button" id="btn-check-key" class="btn">Check key</button>
           </div>
           <p id="key-status" class="help key-status" aria-live="polite"></p>
-          <p class="help">Stored only on this phone. Requests go straight from this phone to Anthropic. Create a key at platform.claude.com, under API keys.</p>
+          <p class="help">Stored only on this phone. Requests go straight from this phone to Google. Create a key at aistudio.google.com, under Get API key.</p>
           <label>Model <select id="s-model"></select></label>
-          <label>Response depth
-            <select id="s-effort">
-              <option value="low">Quick</option>
-              <option value="medium">Balanced</option>
-              <option value="high">Thorough</option>
-            </select>
-          </label>
         </section>
 
         <section>
@@ -212,10 +205,10 @@
     <dialog id="dlg-welcome" class="sheet">
       <form method="dialog" class="sheet-inner" id="welcome-form">
         <h2>Bring Jarvis online</h2>
-        <p>Jarvis runs on Claude. Paste an Anthropic API key to start. It's stored only on this phone.</p>
-        <input type="password" id="w-key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" aria-label="Anthropic API key" />
+        <p>Jarvis runs on Google Gemini. Paste a Gemini API key to start. It's stored only on this phone.</p>
+        <input type="password" id="w-key" placeholder="AIza…" autocomplete="off" spellcheck="false" aria-label="Gemini API key" />
         <p id="w-status" class="help key-status" aria-live="polite"></p>
-        <p class="help">No key yet? Create one at platform.claude.com, under API keys.</p>
+        <p class="help">No key yet? Create one at aistudio.google.com, under Get API key.</p>
         <button class="btn primary" value="save">Start Jarvis</button>
       </form>
     </dialog>

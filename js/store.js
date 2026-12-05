@@ -4,14 +4,14 @@ const KEYS = {
   settings: "jarvis.settings",
   memories: "jarvis.memories",
   automations: "jarvis.automations",
+  models: "jarvis.models", // Gemini models this key can use
   history: "jarvis.history",
   lastActive: "jarvis.lastActive",
 };
 
 export const DEFAULT_SETTINGS = {
   apiKey: "",
-  model: "claude-opus-5-5",
-  effort: "low",
+  model: "gemini-2.5-flash",
   mode: "standard", // "standard" | "serious"
   userName: "",
   title: "sir",
@@ -59,6 +59,13 @@ export const store = {
   },
   saveMemories(m) {
     write(KEYS.memories, m);
+  },
+
+  getModels() {
+    return read(KEYS.models, []);
+  },
+  saveModels(m) {
+    write(KEYS.models, m);
   },
 
   getAutomations() {

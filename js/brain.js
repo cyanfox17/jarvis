@@ -1,20 +1,21 @@
-// Jarvis's brain: talks to Claude, runs tools, keeps the conversation.
+// Jarvis's brain: talks to Google Gemini, runs tools, keeps the conversation.
+// Conversations are kept in Gemini's format: turns with a role ("user" or
+// "model") and parts (text, function calls and function results).
 
-import Anthropic from "../vendor/anthropic.js";
 import { store } from "./store.js";
 import { TOOLS, runTool, ToolError, platform, timeZone } from "./tools.js";
 
-export const MODELS = [
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5 (smartest)" },
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (faster, cheaper)" },
-  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 (fastest, cheapest)" },
-];
+const BASE = "https://generativelanguage.googleapis.com/v1beta";
+export const DEFAULT_MODEL = "gemini-2.5-flash";
 
-// Models that support server-side refusal fallbacks.
-const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);
+// Notes Jarvis adds to a conversation (mode, memories, automations). They go to
+// the model but are never shown as something the user said.
+export const NOTE_PREFIX = "[Note for Jarvis, not said by the user] ";
 
 const MAX_STEPS = 12; // model calls per user request (tool loops)
+const MAX_OUTPUT_TOKENS = 8192;
 const IDLE_RESET_MS = 3 * 60 * 60 * 1000; // start a new conversation after 3 hours idle
+const BLOCKED = new Set(["SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY"]);
 
 const TOOL_STATUS = {
   phone_action: "Working the phone",
@@ -36,6 +37,115 @@ const TOOLS_SIG = (() => {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return String(h >>> 0);
 })();
+
+// Gemini accepts a smaller, upper-case subset of JSON Schema.
+function geminiSchema(s) {
+  const out = {};
+  if (s.type) out.type = String(s.type).toUpperCase();
+  if (s.description) out.description = s.description;
+  if (s.enum) out.enum = s.enum;
+  if (s.minimum !== undefined) out.minimum = s.minimum;
+  if (s.maximum !== undefined) out.maximum = s.maximum;
+  if (s.items) out.items = geminiSchema(s.items);
+  if (s.properties) out.properties = Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, geminiSchema(v)]));
+  if (s.required?.length) out.required = s.required;
+  return out;
+}
+
+// Web search (Anthropic's server tool) isn't sent: it has no Gemini equivalent here.
+const FUNCTIONS = TOOLS.filter((t) => t.input_schema).map((t) => ({
+  name: t.name,
+  description: t.description,
+  parameters: geminiSchema(t.input_schema),
+}));
+
+// ---------------------------------------------------------------------------
+// Errors, keys and models
+
+export class GeminiError extends Error {
+  constructor(http, message) {
+    super(message);
+    this.name = "GeminiError";
+    this.http = http;
+    const m = String(message);
+    if ((http === 400 && /API key not valid|API_KEY_INVALID|API key expired/i.test(m)) || http === 401) this.kind = "auth";
+    else if (http === 403) this.kind = "permission";
+    else if (http === 429) this.kind = "quota";
+    else if (http === 404) this.kind = "model";
+    else if (http >= 500) this.kind = "busy";
+    else this.kind = "other";
+  }
+}
+
+async function failed(res) {
+  let message = res.statusText || `HTTP ${res.status}`;
+  try {
+    message = (await res.json())?.error?.message || message;
+  } catch {}
+  return new GeminiError(res.status, message);
+}
+
+export const isAuthError = (err) => err instanceof GeminiError && err.kind === "auth";
+export const isAbort = (err) => err?.name === "AbortError";
+
+// Common copy-and-paste mistakes, spotted on the phone before asking Google.
+export function keyProblem(k) {
+  if (!k) return "No key is saved.";
+  if (/[^\x21-\x7e]/.test(k)) return "It has a character that isn't allowed in a key, such as a curly quote, an ellipsis or a non-breaking space. Copy the key again.";
+  if (/\s/.test(k)) return "It has spaces or line breaks in it.";
+  if (/…|\.\.\./.test(k)) return "It contains “…”, so it's a shortened version, not the whole key.";
+  if (k.startsWith("sk-ant-")) return "This is a Claude (Anthropic) key. Jarvis now uses Google Gemini: make a key at aistudio.google.com, under Get API key.";
+  if ((k.match(/AIza/g) || []).length > 1) return "It looks like it was pasted twice.";
+  if (!k.startsWith("AIza")) return "Gemini keys start with AIza, and this doesn't. Make a key at aistudio.google.com, under Get API key.";
+  if (k.length < 35) return `It's only ${k.length} characters long, so part of it is probably missing. Gemini keys are about 39.`;
+  return "";
+}
+
+// Enough of the key to compare with the one in Google AI Studio.
+export function maskKey(k) {
+  return k.length > 24 ? `${k.slice(0, 6)}…${k.slice(-4)} (${k.length} characters)` : `${k.length} characters`;
+}
+
+function usableModel(m) {
+  const id = m.name.replace(/^models\//, "");
+  return (
+    /^gemini-/.test(id) &&
+    !!m.supportedGenerationMethods?.includes("generateContent") &&
+    !/embedding|tts|image|live|audio|robotics|computer-use|aqa|native/.test(id)
+  );
+}
+
+// The chat models this key can use, newest first.
+async function listModels(apiKey) {
+  const res = await fetch(`${BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": apiKey } });
+  if (!res.ok) throw await failed(res);
+  const body = await res.json();
+  return (body.models || [])
+    .filter(usableModel)
+    .map((m) => {
+      const id = m.name.replace(/^models\//, "");
+      return { id, label: m.displayName ? `${m.displayName} (${id})` : id };
+    })
+    .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }));
+}
+
+// The newest Flash model that isn't a lite, preview or experimental build.
+function bestModel(list) {
+  const ids = list.map((m) => m.id);
+  return (
+    ids.find((id) => /flash/.test(id) && !/lite|preview|exp/.test(id)) ||
+    ids.find((id) => /flash/.test(id)) ||
+    ids[0] ||
+    DEFAULT_MODEL
+  );
+}
+
+// Choices for the Settings menu: the models this key can use, or just the current one.
+export function modelOptions(current) {
+  const opts = store.getModels().map((m) => [m.id, m.label]);
+  if (!opts.some(([id]) => id === current)) opts.unshift([current, current]);
+  return opts;
+}
 
 // ---------------------------------------------------------------------------
 // Prompt
@@ -126,276 +236,206 @@ function contextLine(voice) {
 }
 
 // ---------------------------------------------------------------------------
-// Echoing responses back. After a mid-output refusal fallback, blocks before
-// the last `fallback` marker must be trimmed to text, paired server-tool
-// blocks and the marker itself.
 
-function fallbackBoundary(content) {
-  return content.map((b) => b.type).lastIndexOf("fallback");
+function abortError() {
+  return new DOMException("Stopped", "AbortError");
 }
-
-function echoable(content) {
-  const boundary = fallbackBoundary(content);
-  if (boundary < 0) return content;
-  const resultIds = new Set(content.filter((b) => b.type.endsWith("_tool_result")).map((b) => b.tool_use_id));
-  return content.filter((b, i) => {
-    if (i >= boundary) return true;
-    if (b.type === "text" || b.type.endsWith("_tool_result")) return true;
-    if (b.type === "server_tool_use") return resultIds.has(b.id);
-    return false;
-  });
-}
-
-function toolUses(content) {
-  const boundary = fallbackBoundary(content);
-  return content.filter((b, i) => i > boundary && b.type === "tool_use");
-}
-
-function stripThinking(messages) {
-  return messages.map((m) =>
-    m.role === "assistant" && Array.isArray(m.content)
-      ? { ...m, content: m.content.filter((b) => b.type !== "thinking" && b.type !== "redacted_thinking") }
-      : m
-  );
-}
-
-// ---------------------------------------------------------------------------
 
 export class Brain {
   constructor() {
     this.onText = null; // (delta) => void
     this.onStatus = null; // (label) => void
-    this._client = null;
-    this._key = null;
-    this._stream = null;
+    this._controller = null;
     this._aborted = false;
-  }
-
-  client(apiKey) {
-    if (!this._client || this._key !== apiKey) {
-      this._client = newClient(apiKey);
-      this._key = apiKey;
-    }
-    return this._client;
+    this._sep = false; // the next text starts a new run: separate it from the last
+    this._lastChar = "";
   }
 
   conversation() {
     const c = store.getConversation();
-    const stale = !c || c.toolsSig !== TOOLS_SIG || Date.now() - store.lastActive() > IDLE_RESET_MS;
+    const stale =
+      !c || c.provider !== "gemini" || c.toolsSig !== TOOLS_SIG || Date.now() - store.lastActive() > IDLE_RESET_MS;
     return stale ? this.newConversation() : c;
   }
 
   newConversation() {
     const snap = snapshot(store.getSettings());
-    const c = { system: buildSystem(snap), sent: snap, messages: [], startedAt: Date.now(), toolsSig: TOOLS_SIG };
+    const c = { provider: "gemini", system: buildSystem(snap), sent: snap, messages: [], startedAt: Date.now(), toolsSig: TOOLS_SIG };
     store.saveConversation(c);
     return c;
   }
 
   abort() {
     this._aborted = true;
-    this._stream?.abort();
+    this._controller?.abort();
   }
 
   // Handles one user request, including any tool calls. Resolves with the
-  // final API message. On failure the turn is rolled back so the stored
-  // history stays valid.
+  // final reply: { stop_reason, text }. On failure the turn is rolled back so
+  // the stored history stays valid.
   async ask(text, { voice = true } = {}) {
     const settings = store.getSettings();
     if (!settings.apiKey) throw new Error("No API key set.");
     this._aborted = false;
 
-    let convo = this.conversation();
-    for (let attempt = 0; ; attempt++) {
-      const start = convo.messages.length;
-      const sentBefore = convo.sent;
-      convo.messages.push({
-        role: "user",
-        content: [
-          { type: "text", text: contextLine(voice) },
-          { type: "text", text },
-        ],
-      });
-      const now = snapshot(settings);
-      const notes = updateNotes(convo.sent, now);
-      if (notes) convo.messages.push({ role: "system", content: notes });
-      convo.sent = now;
+    const convo = this.conversation();
+    const start = convo.messages.length;
+    const sentBefore = convo.sent;
+    const now = snapshot(settings);
+    const notes = updateNotes(convo.sent, now);
+    convo.messages.push({
+      role: "user",
+      parts: [{ text: contextLine(voice) }, { text }, ...(notes ? [{ text: NOTE_PREFIX + notes }] : [])],
+    });
+    convo.sent = now;
 
-      try {
-        const final = await this._loop(convo, settings);
-        store.saveConversation(convo);
-        return final;
-      } catch (err) {
-        convo.messages.length = start;
-        convo.sent = sentBefore;
-        store.saveConversation(convo);
-        if (attempt > 0 || this._aborted || !(err instanceof Anthropic.BadRequestError)) throw err;
-        const msg = String(err.message);
-        if (/signature|different conversation/i.test(msg)) {
-          // Earlier reasoning no longer matches the history: drop it and retry.
-          convo.messages = stripThinking(convo.messages);
-        } else if (/messages|role|tool_use|tool_result|system/i.test(msg)) {
-          // The stored history is unusable: start over with just this request.
-          convo = this.newConversation();
-        } else {
-          throw err;
-        }
-      }
+    try {
+      const final = await this._loop(convo, settings);
+      store.saveConversation(convo);
+      return final;
+    } catch (err) {
+      convo.messages.length = start;
+      convo.sent = sentBefore;
+      store.saveConversation(convo);
+      throw err;
     }
-  }
-
-  _params(convo, settings) {
-    const p = {
-      model: settings.model,
-      max_tokens: 16000,
-      system: convo.system,
-      tools: TOOLS,
-      messages: convo.messages,
-      thinking: { type: "adaptive" },
-      output_config: { effort: settings.effort },
-      cache_control: { type: "ephemeral" },
-    };
-    if (FALLBACK_MODELS.has(settings.model)) {
-      // If the model declines, the API re-runs the request on a fallback model.
-      p.betas = ["server-side-fallback-2026-07-01"];
-      p.fallbacks = "default";
-    }
-    return p;
   }
 
   async _loop(convo, settings) {
-    const client = this.client(settings.apiKey);
-    let last = null;
-    let lastChar = "";
     for (let step = 0; step < MAX_STEPS; step++) {
-      if (this._aborted) throw new Anthropic.APIUserAbortError();
-      const stream = client.beta.messages.stream(this._params(convo, settings));
-      this._stream = stream;
-      let first = true;
-      stream.on("text", (delta) => {
-        if (first && lastChar && !/\s/.test(lastChar)) this.onText?.(" ");
-        first = false;
-        lastChar = delta.slice(-1) || lastChar;
-        this.onText?.(delta);
-      });
-      stream.on("streamEvent", (ev) => {
-        if (ev.type !== "content_block_start") return;
-        const b = ev.content_block;
-        if (b.type === "server_tool_use" && b.name === "web_search") this.onStatus?.("Searching the web");
-        else if (b.type === "tool_use") this.onStatus?.(TOOL_STATUS[b.name] || "Working");
-      });
-      const msg = await stream.finalMessage();
-      this._stream = null;
-      last = msg;
-      convo.messages.push({ role: "assistant", content: echoable(msg.content) });
+      if (this._aborted) throw abortError();
+      this._sep = true;
+      const { parts, finishReason } = await this._generate(convo, settings);
+      // Gemini rejects an empty model turn, so keep a placeholder in the history.
+      convo.messages.push({ role: "model", parts: parts.length ? parts : [{ text: "(no reply)" }] });
 
-      if (msg.stop_reason === "tool_use") {
-        const uses = toolUses(msg.content);
-        const results = await Promise.all(uses.map((u) => this._exec(u)));
-        convo.messages.push({ role: "user", content: results });
+      const calls = parts.filter((p) => p.functionCall);
+      if (calls.length) {
+        for (const c of calls) this.onStatus?.(TOOL_STATUS[c.functionCall.name] || "Working");
+        const results = await Promise.all(calls.map((c) => this._exec(c.functionCall)));
+        convo.messages.push({ role: "user", parts: results });
         // Tool results already told the model about these changes.
-        if (uses.some((u) => u.name === "remember" || u.name === "forget")) {
-          convo.sent = { ...convo.sent, memories: store.getMemories() };
-        }
-        if (uses.some((u) => u.name === "set_mode")) {
-          convo.sent = { ...convo.sent, mode: store.getSettings().mode };
-        }
+        const names = calls.map((c) => c.functionCall.name);
+        if (names.some((n) => n === "remember" || n === "forget")) convo.sent = { ...convo.sent, memories: store.getMemories() };
+        if (names.includes("set_mode")) convo.sent = { ...convo.sent, mode: store.getSettings().mode };
         continue;
       }
-      if (msg.stop_reason === "pause_turn") continue; // server tool still working
-      return msg;
+
+      const text = parts.map((p) => (typeof p.text === "string" ? p.text : "")).join("").trim();
+      const refused = BLOCKED.has(finishReason) && !text;
+      return { stop_reason: refused ? "refusal" : "end_turn", text };
     }
-    return last;
+    return { stop_reason: "end_turn", text: "" };
   }
 
-  async _exec(use) {
+  // One streamed model call. Text is sent to onText as it arrives; the parts
+  // are returned exactly as the model sent them, so they can be sent back.
+  async _generate(convo, settings) {
+    this._controller = new AbortController();
+    const res = await fetch(`${BASE}/models/${encodeURIComponent(settings.model)}:streamGenerateContent?alt=sse`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": settings.apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: convo.system }] },
+        contents: convo.messages,
+        tools: [{ functionDeclarations: FUNCTIONS }],
+        generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS },
+      }),
+      signal: this._controller.signal,
+    });
+    if (!res.ok) throw await failed(res);
+
+    const parts = [];
+    let finishReason = null;
+    const onEvent = (data) => {
+      if (data.error) throw new GeminiError(data.error.code || 500, data.error.message || "Stream error");
+      const cand = data.candidates?.[0];
+      if (!cand) {
+        if (data.promptFeedback?.blockReason) finishReason = "SAFETY";
+        return;
+      }
+      if (cand.finishReason) finishReason = cand.finishReason;
+      for (const part of cand.content?.parts || []) {
+        if (part.thought) continue; // the model's private reasoning, not for us
+        if (typeof part.text === "string") {
+          if (this._sep && this._lastChar && !/\s/.test(this._lastChar)) this.onText?.(" ");
+          this._sep = false;
+          if (part.text) {
+            this._lastChar = part.text.slice(-1);
+            this.onText?.(part.text);
+          }
+          parts.push({ ...part });
+        } else if (part.functionCall) {
+          parts.push({ ...part });
+        }
+      }
+    };
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (line.startsWith("data:")) onEvent(JSON.parse(line.slice(5)));
+      }
+    }
+    const rest = buf.trim();
+    if (rest.startsWith("data:")) onEvent(JSON.parse(rest.slice(5)));
+    return { parts, finishReason };
+  }
+
+  async _exec(call) {
     try {
-      const content = await runTool(use.name, use.input);
-      return { type: "tool_result", tool_use_id: use.id, content };
+      const out = await runTool(call.name, call.args || {});
+      const response = out && typeof out === "object" && !Array.isArray(out) ? out : { result: typeof out === "string" ? out : JSON.stringify(out) };
+      return { functionResponse: { name: call.name, response } };
     } catch (e) {
-      const content = e instanceof ToolError ? e.message : `Error: ${e?.message || e}`;
-      return { type: "tool_result", tool_use_id: use.id, content, is_error: true };
+      const error = e instanceof ToolError ? e.message : `Error: ${e?.message || e}`;
+      return { functionResponse: { name: call.name, response: { error } } };
     }
   }
 }
 
-export function isAbort(err) {
-  return err instanceof Anthropic.APIUserAbortError || err?.name === "AbortError";
-}
-
-// Turns an error into something Jarvis can say.
-// Anthropic's API keys go in the x-api-key header. The SDK would send them as
-// "Authorization: Bearer" instead, which the API doesn't accept for these keys.
-export function newClient(apiKey, extra = {}) {
-  return new Anthropic({
-    apiKey: null,
-    defaultHeaders: { "x-api-key": apiKey },
-    dangerouslyAllowBrowser: true,
-    ...extra,
-  });
-}
-
-export const isAuthError = (err) => err instanceof Anthropic.AuthenticationError;
-
-// Common copy-and-paste mistakes, spotted without asking the server.
-export function keyProblem(k) {
-  if (!k) return "No key is saved.";
-  if (/[^\x21-\x7e]/.test(k)) return "It has a character that isn't allowed in a key, such as a curly quote, an ellipsis or a non-breaking space. Copy the key again.";
-  if (/\s/.test(k)) return "It has spaces or line breaks in it.";
-  if ((k.match(/sk-ant-/g) || []).length > 1) return "It looks like it was pasted twice.";
-  if (/…|\.\.\./.test(k)) return "It contains “…”, so it's the shortened version from the key list, not the whole key.";
-  if (k.startsWith("sk-ant-admin")) return "This is an Admin key. Jarvis needs an ordinary API key.";
-  if (k.startsWith("sk-ant-oat")) return "This is a Claude Code sign-in token, not an API key.";
-  if (!k.startsWith("sk-ant-")) return "It doesn't start with sk-ant-, so it isn't an Anthropic API key.";
-  if (k.length < 80) return `It's only ${k.length} characters long, so part of it is probably missing. A whole key is over 100.`;
-  return "";
-}
-
-// Enough of the key to compare with the list at platform.claude.com.
-export function maskKey(k) {
-  return k.length > 24 ? `${k.slice(0, 14)}…${k.slice(-4)} (${k.length} characters)` : `${k.length} characters`;
-}
-
-// Asks Anthropic whether the key works and can use the model. It only looks
-// the model up, so it costs nothing.
+// Checks the key on the phone first, then asks Google for the models it can
+// use (a free lookup). Saves that list, and switches to a usable model if the
+// saved one isn't on it.
 export async function checkKey(apiKey, model) {
   if (!apiKey) return { ok: false, message: "No key yet. Paste your API key." };
-  // Catch local problems first: a key with odd characters can't even be sent.
   const problem = keyProblem(apiKey);
   if (problem) return { ok: false, message: "Not a valid key. " + problem };
   try {
-    const client = newClient(apiKey, { maxRetries: 0, timeout: 15000 });
-    await client.models.retrieve(model);
+    const list = await listModels(apiKey);
+    if (!list.length) return { ok: false, message: "This key works, but it has no chat models. Make a new key in Google AI Studio." };
+    store.saveModels(list);
+    const s = store.getSettings();
+    if (!list.some((m) => m.id === (model || s.model))) store.saveSettings({ ...s, model: bestModel(list) });
     return { ok: true, message: "Key works ✓" };
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError)
-      return {
-        ok: false,
-        message:
-          "Anthropic rejected this key. " +
-          (problem || "It's wrong, incomplete, or was deleted. Make a new key at platform.claude.com and tap Copy as soon as it appears."),
-      };
-    if (err instanceof Anthropic.PermissionDeniedError || err instanceof Anthropic.NotFoundError)
-      return { ok: false, keyOk: true, message: "The key works, but it can't use this model. Pick another model in Settings." };
-    if (err instanceof Anthropic.APIConnectionError)
-      return { ok: null, message: "Couldn't reach Anthropic to check the key. Check the internet connection." };
+    if (isAuthError(err))
+      return { ok: false, message: "Google rejected this key. It's wrong, incomplete, or was deleted. Make a new key at aistudio.google.com and copy it right away." };
+    if (err instanceof GeminiError && err.kind === "permission")
+      return { ok: false, message: "This key can't use Gemini. Make a new key in Google AI Studio, under Get API key." };
+    if (err instanceof TypeError) return { ok: null, message: "Couldn't reach Google to check the key. Check the internet connection." };
     return { ok: null, message: describeError(err) };
   }
 }
 
+// Turns an error into something Jarvis can say.
 export function describeError(err) {
-  if (err instanceof Anthropic.AuthenticationError) return "Anthropic rejected my API key, so I can't answer yet. Tap Fix API key to sort it out.";
-  if (err instanceof Anthropic.PermissionDeniedError) return "This API key isn't allowed to use that model. Try another model in settings.";
-  if (err instanceof Anthropic.RateLimitError) return "I'm being rate limited. Give it a moment and try again.";
-  if (err instanceof Anthropic.APIConnectionError) return "I can't reach the server. Check your internet connection.";
-  if (err instanceof Anthropic.BadRequestError) {
-    const m = String(err.message);
-    if (/credit balance/i.test(m)) return "The API account is out of credit. Top it up in the Claude Console.";
-    return "The request was rejected: " + (err.error?.error?.message || m);
+  if (err instanceof GeminiError) {
+    if (err.kind === "auth") return "Google rejected my API key, so I can't answer yet. Tap Fix API key to sort it out.";
+    if (err.kind === "permission") return "This API key can't use Gemini. Make a new one in Google AI Studio, under Get API key.";
+    if (err.kind === "quota") return "I've used up the free Gemini limit for now. Give it a while, or check your usage in Google AI Studio.";
+    if (err.kind === "model") return "That model isn't available for this key. Pick another model in Settings.";
+    if (err.kind === "busy") return "The servers are busy right now. Try again shortly.";
+    return "The request was rejected: " + err.message;
   }
-  if (err instanceof Anthropic.APIError) {
-    if (err.status === 529 || err.status === 503) return "The servers are busy right now. Try again shortly.";
-    return `Something went wrong on the server (${err.status ?? "unknown error"}).`;
-  }
+  if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) return "I can't reach the server. Check your internet connection.";
   return "Something went wrong: " + (err?.message || String(err));
 }
