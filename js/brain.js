@@ -96,8 +96,7 @@ export function keyProblem(k) {
   if (/…|\.\.\./.test(k)) return "It contains “…”, so it's a shortened version, not the whole key.";
   if (k.startsWith("sk-ant-")) return "This is a Claude (Anthropic) key. Jarvis now uses Google Gemini: make a key at aistudio.google.com, under Get API key.";
   if ((k.match(/AIza/g) || []).length > 1) return "It looks like it was pasted twice.";
-  if (!k.startsWith("AIza")) return "Gemini keys start with AIza, and this doesn't. Make a key at aistudio.google.com, under Get API key.";
-  if (k.length < 35) return `It's only ${k.length} characters long, so part of it is probably missing. Gemini keys are about 39.`;
+  if (k.length < 20) return `It's only ${k.length} characters long, so part of it is probably missing.`;
   return "";
 }
 
