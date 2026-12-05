@@ -340,6 +340,7 @@ export const isAuthError = (err) => err instanceof Anthropic.AuthenticationError
 // Common copy-and-paste mistakes, spotted without asking the server.
 export function keyProblem(k) {
   if (!k) return "No key is saved.";
+  if (/[^\x21-\x7e]/.test(k)) return "It has a character that isn't allowed in a key, such as a curly quote, an ellipsis or a non-breaking space. Copy the key again.";
   if (/\s/.test(k)) return "It has spaces or line breaks in it.";
   if ((k.match(/sk-ant-/g) || []).length > 1) return "It looks like it was pasted twice.";
   if (/…|\.\.\./.test(k)) return "It contains “…”, so it's the shortened version from the key list, not the whole key.";
@@ -359,7 +360,9 @@ export function maskKey(k) {
 // the model up, so it costs nothing.
 export async function checkKey(apiKey, model) {
   if (!apiKey) return { ok: false, message: "No key yet. Paste your API key." };
+  // Catch local problems first: a key with odd characters can't even be sent.
   const problem = keyProblem(apiKey);
+  if (problem) return { ok: false, message: "Not a valid key. " + problem };
   try {
     const client = newClient(apiKey, { maxRetries: 0, timeout: 15000 });
     await client.models.retrieve(model);
