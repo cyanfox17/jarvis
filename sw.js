@@ -2,7 +2,7 @@
 // arrive immediately) and from the cache when offline. API calls and other
 // sites are never cached.
 
-const CACHE = "jarvis-v3";
+const CACHE = "jarvis-v4";
 const SHELL = [
   "./",
   "index.html",

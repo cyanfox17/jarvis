@@ -84,6 +84,11 @@
           <label>Anthropic API key
             <input type="password" id="s-key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
           </label>
+          <div class="btn-row">
+            <button type="button" id="btn-paste-key" class="btn">Paste key</button>
+            <button type="button" id="btn-check-key" class="btn">Check key</button>
+          </div>
+          <p id="key-status" class="help key-status" aria-live="polite"></p>
           <p class="help">Stored only on this phone. Requests go straight from this phone to Anthropic. Create a key at platform.claude.com, under API keys.</p>
           <label>Model <select id="s-model"></select></label>
           <label>Response depth
@@ -209,6 +214,7 @@
         <h2>Bring Jarvis online</h2>
         <p>Jarvis runs on Claude. Paste an Anthropic API key to start. It's stored only on this phone.</p>
         <input type="password" id="w-key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" aria-label="Anthropic API key" />
+        <p id="w-status" class="help key-status" aria-live="polite"></p>
         <p class="help">No key yet? Create one at platform.claude.com, under API keys.</p>
         <button class="btn primary" value="save">Start Jarvis</button>
       </form>

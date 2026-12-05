@@ -324,8 +324,53 @@ export function isAbort(err) {
 }
 
 // Turns an error into something Jarvis can say.
+export const isAuthError = (err) => err instanceof Anthropic.AuthenticationError;
+
+// Common copy-and-paste mistakes, spotted without asking the server.
+export function keyProblem(k) {
+  if (!k) return "No key is saved.";
+  if (/\s/.test(k)) return "It has spaces or line breaks in it.";
+  if ((k.match(/sk-ant-/g) || []).length > 1) return "It looks like it was pasted twice.";
+  if (/…|\.\.\./.test(k)) return "It contains “…”, so it's the shortened version from the key list, not the whole key.";
+  if (k.startsWith("sk-ant-admin")) return "This is an Admin key. Jarvis needs an ordinary API key.";
+  if (k.startsWith("sk-ant-oat")) return "This is a Claude Code sign-in token, not an API key.";
+  if (!k.startsWith("sk-ant-")) return "It doesn't start with sk-ant-, so it isn't an Anthropic API key.";
+  if (k.length < 80) return `It's only ${k.length} characters long, so part of it is probably missing. A whole key is over 100.`;
+  return "";
+}
+
+// Enough of the key to compare with the list at platform.claude.com.
+export function maskKey(k) {
+  return k.length > 24 ? `${k.slice(0, 14)}…${k.slice(-4)} (${k.length} characters)` : `${k.length} characters`;
+}
+
+// Asks Anthropic whether the key works and can use the model. It only looks
+// the model up, so it costs nothing.
+export async function checkKey(apiKey, model) {
+  if (!apiKey) return { ok: false, message: "No key yet. Paste your API key." };
+  const problem = keyProblem(apiKey);
+  try {
+    const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 0, timeout: 15000 });
+    await client.models.retrieve(model);
+    return { ok: true, message: "Key works ✓" };
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError)
+      return {
+        ok: false,
+        message:
+          "Anthropic rejected this key. " +
+          (problem || "It's wrong, incomplete, or was deleted. Make a new key at platform.claude.com and tap Copy as soon as it appears."),
+      };
+    if (err instanceof Anthropic.PermissionDeniedError || err instanceof Anthropic.NotFoundError)
+      return { ok: false, keyOk: true, message: "The key works, but it can't use this model. Pick another model in Settings." };
+    if (err instanceof Anthropic.APIConnectionError)
+      return { ok: null, message: "Couldn't reach Anthropic to check the key. Check the internet connection." };
+    return { ok: null, message: describeError(err) };
+  }
+}
+
 export function describeError(err) {
-  if (err instanceof Anthropic.AuthenticationError) return "My API key was rejected. Please check it in settings.";
+  if (err instanceof Anthropic.AuthenticationError) return "Anthropic rejected my API key, so I can't answer yet. Tap Fix API key to sort it out.";
   if (err instanceof Anthropic.PermissionDeniedError) return "This API key isn't allowed to use that model. Try another model in settings.";
   if (err instanceof Anthropic.RateLimitError) return "I'm being rate limited. Give it a moment and try again.";
   if (err instanceof Anthropic.APIConnectionError) return "I can't reach the server. Check your internet connection.";

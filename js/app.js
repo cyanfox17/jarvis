@@ -2,7 +2,7 @@
 
 import { store, ANDROID_STARTERS } from "./store.js";
 import { Listener, Speaker, canListen, canSpeak, VoiceUnavailableError } from "./speech.js";
-import { Brain, MODELS, describeError, isAbort } from "./brain.js";
+import { Brain, MODELS, describeError, isAbort, isAuthError, checkKey, keyProblem, maskKey } from "./brain.js";
 import { toolHooks, fmtDuration, platform, tryOpen } from "./tools.js";
 import { IPHONE_RECIPES, shortcutLink } from "./shortcuts.js";
 
@@ -359,6 +359,7 @@ async function handle(text, { voice }) {
       const m = describeError(err);
       reply.fail(m);
       speaker.say(m);
+      if (isAuthError(err)) addAction({ label: "Fix API key", onClick: () => openSettings({ checkKey: true }) });
     }
   }
 
@@ -519,15 +520,28 @@ function openWelcome() {
   if (!el.welcome.open) el.welcome.showModal();
 }
 
-$("#welcome-form").addEventListener("submit", (e) => {
+$("#welcome-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
   const key = $("#w-key").value.trim();
-  if (!key) {
-    e.preventDefault();
+  const btn = $("#welcome-form button");
+  const status = $("#w-status");
+  if (!key || btn.disabled) return;
+  unlockAudio(); // during the tap, so Jarvis can speak afterwards
+  btn.disabled = true;
+  btn.textContent = "Checking the key…";
+  status.textContent = "";
+  const check = await checkKey(key, store.getSettings().model);
+  btn.disabled = false;
+  btn.textContent = "Start Jarvis";
+  if (check.ok === false && !check.keyOk) {
+    status.className = "help key-status bad";
+    status.textContent = check.message;
     return;
   }
+  el.welcome.close();
   settings = { ...store.getSettings(), apiKey: key };
   store.saveSettings(settings);
-  unlockAudio();
+  if (check.ok === false) addNote(check.message); // the key works but the model doesn't
   if (launch?.text) return void runLaunch(); // opened by the Jarvis shortcut: answer it
   const greet =
     settings.mode === "serious"
@@ -647,9 +661,47 @@ function renderMemories() {
   );
 }
 
-function openSettings() {
+// Shows which key is saved (masked) and anything obviously wrong with it.
+function renderKeyStatus(text, cls) {
+  const k = $("#s-key").value.trim();
+  const box = $("#key-status");
+  if (text == null) {
+    const problem = k ? keyProblem(k) : "";
+    text = k ? `Key: ${maskKey(k)}${problem ? ". " + problem : ""}` : "No key yet. Paste your API key.";
+    cls = problem || !k ? "bad" : "";
+  }
+  box.className = "help key-status " + (cls || "");
+  box.textContent = text;
+}
+
+async function runKeyCheck() {
+  saveSettingsFromForm();
+  const k = settings.apiKey;
+  if (!k) return renderKeyStatus("No key yet. Paste your API key.", "bad");
+  renderKeyStatus(`Checking ${maskKey(k)}…`);
+  const r = await checkKey(k, settings.model);
+  renderKeyStatus(`${maskKey(k)}: ${r.message}`, r.ok ? "ok" : r.ok === false ? "bad" : "");
+}
+
+$("#s-key").addEventListener("input", () => renderKeyStatus());
+$("#btn-check-key").addEventListener("click", runKeyCheck);
+// Replaces whatever is in the box, so a key can't get pasted on top of another.
+$("#btn-paste-key").addEventListener("click", async () => {
+  let text = "";
+  try {
+    text = (await navigator.clipboard.readText()).trim();
+  } catch {
+    return renderKeyStatus("Couldn't read the clipboard. Tap the key box, select everything in it, delete it, then paste.", "bad");
+  }
+  if (!text) return renderKeyStatus("The clipboard is empty. Copy the key first.", "bad");
+  $("#s-key").value = text;
+  runKeyCheck();
+});
+
+function openSettings({ checkKey: check = false } = {}) {
   settings = store.getSettings();
   $("#s-key").value = settings.apiKey;
+  renderKeyStatus();
   fillSelect($("#s-model"), MODELS.map((m) => [m.id, m.label]), settings.model);
   $("#s-effort").value = settings.effort;
   $("#s-serious").checked = settings.mode === "serious";
@@ -663,6 +715,10 @@ function openSettings() {
   renderAutomations();
   renderMemories();
   el.settings.showModal();
+  if (check) {
+    $("#s-key").scrollIntoView({ block: "center" });
+    runKeyCheck();
+  }
 }
 
 function saveSettingsFromForm() {
@@ -684,7 +740,7 @@ function saveSettingsFromForm() {
   configureSpeaker();
 }
 
-el.settingsBtn.addEventListener("click", openSettings);
+el.settingsBtn.addEventListener("click", () => openSettings());
 $("#settings-form").addEventListener("change", (e) => {
   if (e.target.closest(".auto-row")) return;
   if (e.target.id === "s-serious") return setMode(e.target.checked ? "serious" : "standard");

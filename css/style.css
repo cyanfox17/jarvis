@@ -700,6 +700,18 @@ dialog.sheet::backdrop {
   flex-wrap: wrap;
 }
 
+.key-status:empty {
+  display: none;
+}
+
+.key-status.ok {
+  color: rgb(var(--a));
+}
+
+.key-status.bad {
+  color: #ffb4b4;
+}
+
 .automations {
   display: flex;
   flex-direction: column;

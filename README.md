@@ -25,7 +25,7 @@ It's a web app you install to your home screen (iPhone or Android). There's no A
 2. **Open the URL on your phone.**
    - **iPhone:** open it in Safari, tap Share, then Add to Home Screen.
    - **Android:** open it in Chrome, tap ⋮, then Install app.
-3. **Add your API key.** Get an Anthropic API key at [platform.claude.com](https://platform.claude.com) under API keys and paste it when Jarvis asks. Usage is billed to that API account.
+3. **Add your API key.** Get an Anthropic API key at [platform.claude.com](https://platform.claude.com) under API keys and paste it when Jarvis asks. Jarvis checks it with Anthropic before saving it. Usage is billed to that API account. If the key is ever rejected, open **Settings → Check key**. It shows the start and end of the saved key and says whether it was cut off, pasted twice, or isn't an API key. **Paste key** replaces the saved key with the one on your clipboard.
 4. **Allow the microphone** the first time you tap the reactor.
 
 ## Phone control: automations
