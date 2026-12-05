@@ -2,7 +2,7 @@
 // arrive immediately) and from the cache when offline. API calls and other
 // sites are never cached.
 
-const CACHE = "jarvis-v1";
+const CACHE = "jarvis-v2";
 const SHELL = [
   "./",
   "index.html",
@@ -12,6 +12,7 @@ const SHELL = [
   "js/tools.js",
   "js/speech.js",
   "js/store.js",
+  "js/shortcuts.js",
   "vendor/anthropic.js",
   "manifest.webmanifest",
   "icons/icon.svg",

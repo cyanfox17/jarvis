@@ -24,33 +24,13 @@ export const DEFAULT_SETTINGS = {
   speak: true,
 };
 
-// Starter automations the user can add from Settings. Each one needs a matching
-// Shortcut (iPhone) or webhook (Android) set up on the phone; see the README.
-export const EXAMPLE_AUTOMATIONS = [
-  {
-    name: "Do Not Disturb",
-    description: "Turn Do Not Disturb on or off. Input: on or off.",
-    type: "shortcut",
-    target: "Jarvis DND",
-  },
-  {
-    name: "Alarm",
-    description: "Set an alarm. Input: the time, e.g. 7:30 AM.",
-    type: "shortcut",
-    target: "Jarvis Alarm",
-  },
-  {
-    name: "Flashlight",
-    description: "Turn the flashlight on or off. Input: on or off.",
-    type: "shortcut",
-    target: "Jarvis Flashlight",
-  },
-  {
-    name: "Volume",
-    description: "Set the volume. Input: a percentage, e.g. 50.",
-    type: "shortcut",
-    target: "Jarvis Volume",
-  },
+// Android starter automations: webhooks the user wires up in MacroDroid (or
+// Tasker, Home Assistant...). iPhone recipes live in shortcuts.js.
+export const ANDROID_STARTERS = [
+  { name: "Do Not Disturb", type: "webhook", target: "", description: "Turn Do Not Disturb on or off. Input: on or off." },
+  { name: "Alarm", type: "webhook", target: "", description: "Set an alarm. Input: the time, e.g. 6:45 AM." },
+  { name: "Volume", type: "webhook", target: "", description: "Set the media volume. Input: a percentage, e.g. 50." },
+  { name: "Wi-Fi", type: "webhook", target: "", description: "Turn Wi-Fi on or off. Input: on or off." },
 ];
 
 function read(key, fallback) {

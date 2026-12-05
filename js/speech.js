@@ -5,15 +5,21 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = !!SR;
 export const canSpeak = "speechSynthesis" in window;
 
+// Thrown when voice input can't work here (blocked, unsupported, or silently
+// broken, as in iPhone home-screen web apps on some iOS versions).
+export class VoiceUnavailableError extends Error {}
+
 export class Listener {
   constructor() {
     this.rec = null;
+    this._stopping = false;
   }
 
   // Resolves with the final transcript ("" if nothing was heard).
   listen({ lang, onInterim } = {}) {
-    if (!SR) return Promise.reject(new Error("Speech recognition is not supported in this browser."));
+    if (!SR) return Promise.reject(new VoiceUnavailableError("This browser has no speech recognition."));
     this.stop();
+    this._stopping = false;
     return new Promise((resolve, reject) => {
       const rec = new SR();
       this.rec = rec;
@@ -23,13 +29,34 @@ export class Listener {
       rec.maxAlternatives = 1;
       let finalText = "";
       let settled = false;
+      let alive = false; // the microphone actually started
+      const started = Date.now();
+
       const done = (fn, v) => {
         if (settled) return;
         settled = true;
+        clearTimeout(watchdog);
         if (this.rec === rec) this.rec = null;
         fn(v);
       };
+      // A failure is only real if the user didn't stop it and the app is on screen.
+      const fail = (msg) => {
+        if (this._stopping || document.hidden) done(resolve, finalText.trim());
+        else done(reject, new VoiceUnavailableError(msg));
+      };
+
+      // Some iPhone setups accept start() and then never hear anything.
+      const watchdog = setTimeout(() => {
+        if (alive) return;
+        fail("The microphone never started.");
+        try {
+          rec.abort();
+        } catch {}
+      }, 6000);
+
+      rec.onaudiostart = rec.onsoundstart = rec.onspeechstart = () => (alive = true);
       rec.onresult = (e) => {
+        alive = true;
         let interim = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i];
@@ -39,22 +66,27 @@ export class Listener {
         onInterim?.((finalText + " " + interim).trim());
       };
       rec.onerror = (e) => {
-        if (e.error === "no-speech" || e.error === "aborted") done(resolve, finalText.trim());
-        else if (e.error === "not-allowed" || e.error === "service-not-allowed")
-          done(reject, new Error("Microphone permission was denied."));
-        else done(reject, new Error("Speech recognition error: " + e.error));
+        if (e.error === "no-speech" || e.error === "aborted") return done(resolve, finalText.trim());
+        if (e.error === "not-allowed") return fail("Microphone access is blocked.");
+        if (e.error === "service-not-allowed") return fail("Speech recognition isn't allowed here.");
+        if (e.error === "audio-capture") return fail("No microphone is available.");
+        done(reject, new Error("Speech recognition error: " + e.error));
       };
-      rec.onend = () => done(resolve, finalText.trim());
+      rec.onend = () => {
+        if (!alive && Date.now() - started < 5000) fail("Voice input stopped before it started.");
+        else done(resolve, finalText.trim());
+      };
       try {
         rec.start();
       } catch (err) {
-        done(reject, err);
+        fail(err?.message || "Voice input couldn't start.");
       }
     });
   }
 
   // Stop listening but keep what was heard so far.
   finish() {
+    this._stopping = true;
     try {
       this.rec?.stop();
     } catch {}
@@ -63,6 +95,7 @@ export class Listener {
   // Stop listening and discard.
   stop() {
     if (this.rec) {
+      this._stopping = true;
       try {
         this.rec.abort();
       } catch {}
@@ -158,6 +191,7 @@ export class Speaker {
 
   cancel() {
     this.buffer = "";
+    this._cancelledAt = Date.now();
     if (canSpeak) speechSynthesis.cancel();
     this.queue = 0;
     this._idle();
@@ -199,7 +233,10 @@ export class Speaker {
     u.onend = end;
     u.onerror = end;
     u.onboundary = () => this.onBoundary?.();
-    speechSynthesis.speak(u);
+    // Safari can silently drop an utterance queued right after cancel().
+    const wait = 160 - (Date.now() - (this._cancelledAt || 0));
+    if (wait > 0) setTimeout(() => speechSynthesis.speak(u), wait);
+    else speechSynthesis.speak(u);
     this._watch();
   }
 

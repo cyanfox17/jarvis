@@ -9,6 +9,7 @@
 //      (Do Not Disturb, alarms, Wi-Fi, volume, smart home...).
 
 import { store } from "./store.js";
+import { shortcutLink } from "./shortcuts.js";
 
 export const platform = (() => {
   const ua = navigator.userAgent;
@@ -24,6 +25,7 @@ export const toolHooks = {
   settings: () => store.getSettings(),
   addAction: () => {},
   addNote: () => {},
+  queueOpen: () => {},
   setMode: () => {},
   onTimerDone: () => {},
   onTimersChanged: () => {},
@@ -78,7 +80,7 @@ export const TOOLS = [
   tool("flashlight", "Turn the phone's flashlight on or off.", { on: { type: "boolean" } }),
   tool(
     "timer",
-    "Set, list or cancel countdown timers. Timers ring only while Jarvis stays open; for alarms, prefer an alarm automation if one exists.",
+    "Set, list or cancel countdown timers kept by Jarvis itself. They ring only while Jarvis stays open and on screen, so if a timer or alarm automation is listed, prefer that.",
     {
       action: { type: "string", enum: ["set", "list", "cancel_all"] },
       seconds: { type: "integer", description: "Duration in seconds for set; 0 otherwise." },
@@ -146,11 +148,12 @@ export async function runTool(name, input) {
 }
 
 // ---------------------------------------------------------------------------
-// Opening links. Phones only let a page open another app in response to a tap,
-// so every hand-off also gets an on-screen button; with "Open actions
-// automatically" on, we try to open it straight away too.
+// Opening links. Every hand-off gets an on-screen button, because phones only
+// reliably open another app from a tap. With "Open actions automatically" on,
+// the app also opens it by itself once Jarvis has finished replying: leaving
+// mid-reply would cut off the speech and the request still in flight.
 
-function tryOpen(href) {
+export function tryOpen(href) {
   try {
     if (/^https?:/i.test(href)) window.open(href, "_blank", "noopener");
     else window.location.href = href;
@@ -163,17 +166,17 @@ function tryOpen(href) {
 function handOff(href, label, what) {
   toolHooks.addAction({ label, href });
   const auto = toolHooks.settings().autoOpen;
-  if (auto) tryOpen(href);
+  if (auto) toolHooks.queueOpen(href);
   return `${what} A button labelled "${label}" is on screen${
-    auto ? " and the phone was asked to open it" : ""
-  }. If nothing opened, the user taps the button.`;
+    auto ? " and the phone will open it as soon as you finish speaking" : "; the user taps it to go ahead"
+  }.`;
 }
 
 function phoneNumber(target) {
   const n = target.replace(/[^\d+*#]/g, "");
   if (n.replace(/\D/g, "").length < 3) {
     throw new ToolError(
-      `"${target}" isn't a phone number, and Jarvis can't read the phone's contacts. Check memory for their number, or ask the user for it (and offer to remember it).`
+      `"${target}" isn't a phone number, and phone_action can't look up contacts. Use the Call or Text automation if one is listed (it finds contacts by name), check memory for their number, or ask the user for it and offer to remember it.`
     );
   }
   return n;
@@ -295,9 +298,12 @@ async function setTorch(on) {
 
 async function runAutomation(a, input) {
   if (a.type === "shortcut") {
-    const href =
-      `shortcuts://run-shortcut?name=${enc(a.target || a.name)}` + (input ? `&input=text&text=${enc(input)}` : "");
-    return handOff(href, `Run "${a.name}"`, `Shortcut "${a.target || a.name}" sent to the Shortcuts app.`);
+    const href = shortcutLink(a.target || a.name, input);
+    return handOff(
+      href,
+      `Run "${a.name}"`,
+      `Shortcut "${a.target || a.name}" is ready to run in the Shortcuts app (it doesn't report back whether it worked).`
+    );
   }
   const url = (a.target || "").includes("{input}")
     ? a.target.replaceAll("{input}", enc(input))

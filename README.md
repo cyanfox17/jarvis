@@ -34,19 +34,30 @@ A web app can't flip system settings by itself. Automations bridge that gap: you
 
 ### iPhone (Shortcuts)
 
-1. In the Shortcuts app, create a shortcut such as **Jarvis DND** with the *Set Focus* action. Use *Shortcut Input* to read what Jarvis passes, such as "on", "off" or "7:30 AM".
-2. In Jarvis, add an automation with type **iPhone Shortcut**. Set the target to the shortcut's exact name and describe what it does and what input it takes.
+Open **Settings → Phone control → iPhone setup guide** in Jarvis. It has step-by-step recipes; build each one once in the Shortcuts app, then tap **add to Jarvis**:
 
-Ideas: Set Focus (Do Not Disturb), Create Alarm, Set Flashlight, Set Volume, Wi-Fi, Bluetooth, Low Power Mode, Home app scenes, Play Playlist.
+| Recipe | Say | Shortcut name |
+| --- | --- | --- |
+| Call by name | "Call Mom" | Jarvis Call |
+| Text by name | "Text Sam I'm running late" | Jarvis Text |
+| Do Not Disturb | "Turn on Do Not Disturb" | Jarvis DND |
+| Flashlight | "Flashlight on" | Jarvis Flashlight |
+| Alarm | "Wake me up at 6:45" | Jarvis Alarm |
+| Timer (Clock app) | "Set a timer for 10 minutes" | Jarvis Timer |
+| Reminder | "Remind me to buy milk" | Jarvis Reminder |
+| Note | "Take a note: …" | Jarvis Note |
+| Wi-Fi, Bluetooth, Low Power Mode, Dark Mode | "Turn off Wi-Fi" | Jarvis Wi-Fi, … |
 
-**Add starter set** in Settings creates Do Not Disturb, Alarm, Flashlight and Volume entries for you to wire up.
+Any other shortcut works too: add it as an **iPhone Shortcut** automation with its exact name and a description. Inside the shortcut, **Shortcut Input** holds what Jarvis passes, such as "on" or "7:30 AM". Jarvis opens the shortcut once it has finished talking; after it runs, tap **◀ Jarvis** at the top left to come back.
+
+**Voice on iPhone.** Some iOS versions block voice input in apps opened from the home screen ([WebKit bug 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)). Jarvis notices when that happens and switches to typing; the keyboard's microphone key still dictates. Voice works fully when Jarvis is opened in Safari. For a hands-free start, make a shortcut named **Jarvis** with **Open URLs** and your Jarvis link, then say "Hey Siri, Jarvis" or set it as a Back Tap. Safari keeps its own copy of Jarvis's settings, so enter your key there once.
 
 ### Android (MacroDroid, Tasker, Home Assistant)
 
 1. In MacroDroid, create a macro with a **Webhook (Url)** trigger and whatever actions you want (Wi-Fi, volume, Do Not Disturb, launch app…). Copy its webhook URL.
 2. In Jarvis, add an automation with type **Webhook (GET)** and paste the URL. Put `{input}` where Jarvis's input should go; without it, Jarvis appends `?input=…`.
 
-Webhooks run in the background with no tap needed, which makes Android the most hands-free setup.
+Webhooks run in the background with no tap needed, which makes Android the most hands-free setup. **Add starter set** in Settings creates Do Not Disturb, Alarm, Volume and Wi-Fi entries for you to fill in.
 
 ### What can't be done
 
@@ -67,6 +78,7 @@ Phones only let apps open other apps in response to a tap. When the phone blocks
 | `js/speech.js` | Speech recognition and sentence-by-sentence text-to-speech |
 | `js/brain.js` | Claude conversation: streaming, the tool loop, modes, error recovery |
 | `js/tools.js` | Phone-control tools and their definitions |
+| `js/shortcuts.js` | iPhone Shortcuts recipes shown in the setup guide |
 | `js/store.js` | Local storage |
 | `sw.js`, `manifest.webmanifest` | Offline support and home-screen install |
 | `vendor/anthropic.js` | The Anthropic TypeScript SDK, bundled for the browser |

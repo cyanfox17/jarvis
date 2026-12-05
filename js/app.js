@@ -1,9 +1,10 @@
 // UI glue: voice loop, conversation log, settings.
 
-import { store, EXAMPLE_AUTOMATIONS } from "./store.js";
-import { Listener, Speaker, canListen, canSpeak } from "./speech.js";
+import { store, ANDROID_STARTERS } from "./store.js";
+import { Listener, Speaker, canListen, canSpeak, VoiceUnavailableError } from "./speech.js";
 import { Brain, MODELS, describeError, isAbort } from "./brain.js";
-import { toolHooks, fmtDuration, platform } from "./tools.js";
+import { toolHooks, fmtDuration, platform, tryOpen } from "./tools.js";
+import { IPHONE_RECIPES, shortcutLink } from "./shortcuts.js";
 
 const $ = (s) => document.querySelector(s);
 const el = {
@@ -34,6 +35,9 @@ let settings = store.getSettings();
 let state = "idle";
 let busy = false; // a request is in progress
 let bargeIn = false;
+let voiceFallback = false; // voice input failed here: use the keyboard instead
+let pendingOpen = null; // app hand-off to open once Jarvis finishes replying
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 let wakeLock = null;
 let audioCtx = null;
 
@@ -41,7 +45,7 @@ let audioCtx = null;
 // State and mode
 
 const HINTS = {
-  idle: canListen ? "Tap to speak" : "Type below to talk to Jarvis",
+  idle: "Tap to speak",
   listening: "Listening. Tap when done",
   thinking: "Working. Tap to cancel",
   speaking: "Tap to interrupt",
@@ -51,7 +55,7 @@ const STATUS = { idle: "Online", listening: "Listening", thinking: "Processing",
 function setState(s) {
   state = s;
   el.body.dataset.state = s;
-  el.hint.textContent = HINTS[s];
+  el.hint.textContent = s === "idle" && (voiceFallback || !canListen) ? "Tap to type or dictate" : HINTS[s];
   el.status.textContent = STATUS[s];
   el.reactor.setAttribute("aria-label", HINTS[s]);
 }
@@ -210,6 +214,7 @@ Object.assign(toolHooks, {
   settings: () => store.getSettings(),
   addAction,
   addNote,
+  queueOpen: (href) => (pendingOpen = href),
   setMode: (m) => setMode(m),
   onTimerDone(label) {
     beep(6);
@@ -249,6 +254,8 @@ async function startListening({ auto = false } = {}) {
   try {
     text = await listener.listen({ lang: settings.lang, onInterim: (t) => (el.live.textContent = t) });
   } catch (e) {
+    el.live.textContent = "";
+    if (e instanceof VoiceUnavailableError) return voiceUnavailable(e);
     setState("idle");
     addNote(e.message);
     return;
@@ -263,6 +270,23 @@ async function startListening({ auto = false } = {}) {
   await handle(text, { voice: true });
 }
 
+// Voice input doesn't work here (for example an iPhone home-screen app on
+// some iOS versions): explain, then fall back to typing and keyboard dictation.
+function voiceUnavailable(err) {
+  voiceFallback = true;
+  if (store.getSettings().handsFree) setHandsFree(false);
+  setState("idle");
+  const msg =
+    platform === "ios" && standalone
+      ? "Voice input isn't working in the home-screen app on this iPhone. Tap the reactor to type instead, and use the microphone key on the keyboard to dictate. Hands-free voice works when Jarvis is opened in Safari."
+      : platform === "ios"
+        ? "Voice input didn't start. Check that Dictation is on (Settings, General, Keyboard) and that Safari may use the microphone. Meanwhile, tap the reactor to type or dictate."
+        : "Voice input didn't start. Check the microphone permission for this page. Meanwhile, tap the reactor to type.";
+  addNote(err.message);
+  addEntry("jarvis", msg);
+  speaker.say("Voice input isn't working here. Tap the reactor to type or dictate instead.");
+}
+
 async function handle(text, { voice }) {
   text = text.trim();
   if (!text) return;
@@ -274,6 +298,7 @@ async function handle(text, { voice }) {
   el.live.textContent = "";
   addUser(text);
   busy = true;
+  pendingOpen = null;
   setState("thinking");
   configureSpeaker();
   const reply = addReply();
@@ -311,9 +336,15 @@ async function handle(text, { voice }) {
   await speaker.whenIdle();
   busy = false;
   setState("idle");
+  const open = pendingOpen;
+  pendingOpen = null;
   if (bargeIn) {
-    bargeIn = false;
+    bargeIn = false; // interrupting also cancels any pending hand-off
     return startListening();
+  }
+  if (open && !aborted) {
+    tryOpen(open); // leaves the app (Shortcuts, Phone, Maps...), so don't relisten
+    return;
   }
   if (!aborted && settings.handsFree && canListen) {
     // Give the audio session a moment to switch from speaker to microphone.
@@ -341,6 +372,10 @@ el.reactor.addEventListener("click", () => {
   }
   speaker.cancel();
   setState("idle");
+  if (voiceFallback || !canListen) {
+    el.input.focus(); // opens the keyboard; its mic key dictates
+    return;
+  }
   startListening();
 });
 
@@ -440,6 +475,10 @@ $("#welcome-form").addEventListener("submit", (e) => {
       : "Systems online. Good to meet you. Tap the reactor whenever you need me.";
   addEntry("jarvis", greet);
   speaker.say(greet);
+  if (platform === "ios") {
+    addNote("To let Jarvis control your iPhone, set up a few shortcuts");
+    addAction({ label: "iPhone setup guide", onClick: openGuide });
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -610,14 +649,69 @@ $("#btn-add-automation").addEventListener("click", () => {
 
 $("#btn-example-automations").addEventListener("click", () => {
   const all = store.getAutomations();
-  for (const ex of EXAMPLE_AUTOMATIONS) {
-    if (all.some((a) => a.name === ex.name)) continue;
-    // Android has no Shortcuts app: start these as webhooks to fill in.
-    all.push(platform === "ios" ? { ...ex } : { ...ex, type: "webhook", target: "" });
-  }
+  for (const ex of ANDROID_STARTERS) if (!all.some((a) => a.name === ex.name)) all.push({ ...ex });
   store.saveAutomations(all);
   renderAutomations();
 });
+
+// ---------------------------------------------------------------------------
+// iPhone setup guide (Shortcuts recipes)
+
+const escapeHtml = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const boldify = (t) => escapeHtml(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+
+function recipeAdded(r) {
+  return store.getAutomations().some((a) => a.type === "shortcut" && a.target === r.automation.target);
+}
+
+function renderGuide() {
+  $("#recipes").replaceChildren(
+    ...IPHONE_RECIPES.map((r) => {
+      const d = document.createElement("details");
+      d.className = "recipe";
+      d.innerHTML = `<summary><span class="r-title"></span><span class="r-say"></span><span class="r-state"></span></summary><ol></ol><div class="btn-row"></div>`;
+      const added = recipeAdded(r);
+      d.classList.toggle("added", added);
+      d.querySelector(".r-title").textContent = r.title;
+      d.querySelector(".r-say").textContent = `“${r.say}”`;
+      d.querySelector(".r-state").textContent = added ? "Added" : "";
+      d.querySelector("ol").innerHTML = r.steps.map((step) => `<li>${boldify(step)}</li>`).join("");
+      const row = d.querySelector(".btn-row");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = added ? "btn" : "btn primary-inline";
+      btn.textContent = added ? "Remove from Jarvis" : "I made it: add to Jarvis";
+      btn.addEventListener("click", () => {
+        let all = store.getAutomations().filter((a) => !(a.type === "shortcut" && a.target === r.automation.target));
+        if (!added) {
+          all = all.filter((a) => a.name.toLowerCase() !== r.automation.name.toLowerCase());
+          all.push({ ...r.automation });
+        }
+        store.saveAutomations(all);
+        renderGuide();
+        if (el.settings.open) renderAutomations();
+      });
+      row.append(btn);
+      if (r.test) {
+        const a = document.createElement("a");
+        a.className = "btn";
+        a.href = shortcutLink(r.automation.target, r.test);
+        a.textContent = "Test it";
+        row.append(a);
+      }
+      return d;
+    })
+  );
+}
+
+function openGuide() {
+  renderGuide();
+  if (!el.guide.open) el.guide.showModal();
+}
+
+el.guide = $("#dlg-iphone");
+$("#btn-iphone-guide").addEventListener("click", openGuide);
+$("#btn-close-guide").addEventListener("click", () => el.guide.close());
 
 $("#btn-clear-memories").addEventListener("click", () => {
   if (!confirm("Forget everything Jarvis has saved to memory?")) return;
@@ -641,6 +735,8 @@ if (canSpeak) speechSynthesis.addEventListener?.("voiceschanged", () => {
 
 applyMode(settings.mode);
 setState("idle");
+$("#btn-example-automations").hidden = platform === "ios";
+$("#btn-iphone-guide").hidden = platform === "android";
 el.handsFree.setAttribute("aria-pressed", String(settings.handsFree));
 if (!canListen) el.handsFree.hidden = true;
 renderHistory();

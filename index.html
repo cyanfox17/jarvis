@@ -120,12 +120,13 @@
           <p class="help">Automations let Jarvis reach everything else: Do Not Disturb, alarms, Wi-Fi, volume, smart home. Jarvis sees each name and description and can run them by voice.</p>
           <div id="automations" class="automations"></div>
           <div class="btn-row">
+            <button type="button" id="btn-iphone-guide" class="btn primary-inline">iPhone setup guide</button>
             <button type="button" id="btn-add-automation" class="btn">Add automation</button>
             <button type="button" id="btn-example-automations" class="btn">Add starter set</button>
           </div>
           <details class="howto">
             <summary>How to set up automations</summary>
-            <p><strong>iPhone:</strong> open the Shortcuts app and make a shortcut, for example "Jarvis DND" using the <em>Set Focus</em> action. Use <em>Shortcut Input</em> to read what Jarvis passes (like "on" or "7:30 AM"). Then add it here as an <em>iPhone Shortcut</em> with the exact shortcut name.</p>
+            <p><strong>iPhone:</strong> open the <em>iPhone setup guide</em> above for step-by-step recipes. Any shortcut works: add it here as an <em>iPhone Shortcut</em> with its exact name, and use <em>Shortcut Input</em> inside it to read what Jarvis passes (like "on" or "7:30 AM").</p>
             <p><strong>Android:</strong> install MacroDroid (or Tasker or Home Assistant). Make a macro with a <em>Webhook</em> trigger and any action, such as Wi-Fi, volume or Do Not Disturb. Paste its webhook URL here as <em>Webhook (GET)</em>. Put <code>{input}</code> in the URL where Jarvis's input should go, or Jarvis adds it as <code>?input=</code>.</p>
           </details>
         </section>
@@ -145,6 +146,37 @@
           <button type="button" id="btn-erase" class="btn danger">Erase all Jarvis data on this phone</button>
         </section>
       </form>
+    </dialog>
+
+    <!-- iPhone setup guide -->
+    <dialog id="dlg-iphone" class="sheet">
+      <div class="sheet-inner">
+        <header class="sheet-head">
+          <h2>iPhone setup</h2>
+          <button type="button" id="btn-close-guide" class="icon-btn" aria-label="Close">✕</button>
+        </header>
+        <section>
+          <p class="lead">iPhone doesn't let web apps change settings or use other apps directly, so Jarvis works through the <strong>Shortcuts</strong> app. Make each shortcut once, tap <em>add to Jarvis</em>, and from then on just ask.</p>
+          <ul class="tips">
+            <li>Name each shortcut exactly as shown.</li>
+            <li>When a step says <strong>Shortcut Input</strong>, tap the field and pick <em>Shortcut Input</em> from the bar above the keyboard. If it isn't there, tap ⓘ at the bottom of the shortcut, turn on <em>Show in Share Sheet</em>, and try again.</li>
+            <li>The first time each one runs, iPhone asks for permission. After it runs you're left in Shortcuts: tap <em>◀ Jarvis</em> at the top left to come back.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Recipes</h3>
+          <div id="recipes" class="recipes"></div>
+        </section>
+        <section>
+          <h3>Voice on iPhone</h3>
+          <ul class="tips">
+            <li>If voice input doesn't start from the home-screen icon (some iOS versions block it), tap the reactor to type and use the keyboard's microphone key, or open Jarvis in Safari, where voice works fully.</li>
+            <li><strong>"Hey Siri, Jarvis":</strong> make a shortcut named <em>Jarvis</em> with the action <em>Open URLs</em> and your Jarvis link. It opens Jarvis in Safari, which keeps its own copy of your settings, so enter your key there once.</li>
+            <li><strong>Double-tap the back of the phone:</strong> Settings, Accessibility, Touch, Back Tap, Double Tap, then pick the <em>Jarvis</em> shortcut.</li>
+            <li>For a better voice, download <em>Daniel (Enhanced)</em> in Settings, Accessibility, Spoken Content, Voices, English, then pick it in Jarvis settings.</li>
+          </ul>
+        </section>
+      </div>
     </dialog>
 
     <!-- First run -->
