@@ -1,0 +1,651 @@
+// UI glue: voice loop, conversation log, settings.
+
+import { store, EXAMPLE_AUTOMATIONS } from "./store.js";
+import { Listener, Speaker, canListen, canSpeak } from "./speech.js";
+import { Brain, MODELS, describeError, isAbort } from "./brain.js";
+import { toolHooks, fmtDuration, platform } from "./tools.js";
+
+const $ = (s) => document.querySelector(s);
+const el = {
+  body: document.body,
+  reactor: $("#reactor"),
+  hint: $("#hint"),
+  live: $("#live"),
+  status: $("#status"),
+  log: $("#log"),
+  timers: $("#timers"),
+  composer: $("#composer"),
+  input: $("#input"),
+  handsFree: $("#btn-handsfree"),
+  install: $("#btn-install"),
+  mode: $("#btn-mode"),
+  newChat: $("#btn-new"),
+  settingsBtn: $("#btn-settings"),
+  settings: $("#dlg-settings"),
+  welcome: $("#dlg-welcome"),
+  themeColor: document.querySelector('meta[name="theme-color"]'),
+};
+
+const listener = new Listener();
+const speaker = new Speaker();
+const brain = new Brain();
+
+let settings = store.getSettings();
+let state = "idle";
+let busy = false; // a request is in progress
+let bargeIn = false;
+let wakeLock = null;
+let audioCtx = null;
+
+// ---------------------------------------------------------------------------
+// State and mode
+
+const HINTS = {
+  idle: canListen ? "Tap to speak" : "Type below to talk to Jarvis",
+  listening: "Listening. Tap when done",
+  thinking: "Working. Tap to cancel",
+  speaking: "Tap to interrupt",
+};
+const STATUS = { idle: "Online", listening: "Listening", thinking: "Processing", speaking: "Speaking" };
+
+function setState(s) {
+  state = s;
+  el.body.dataset.state = s;
+  el.hint.textContent = HINTS[s];
+  el.status.textContent = STATUS[s];
+  el.reactor.setAttribute("aria-label", HINTS[s]);
+}
+
+function applyMode(mode) {
+  el.body.dataset.mode = mode;
+  el.mode.setAttribute("aria-checked", String(mode === "serious"));
+  el.themeColor?.setAttribute("content", mode === "serious" ? "#0b0303" : "#02070d");
+  const box = $("#s-serious");
+  if (box) box.checked = mode === "serious";
+  configureSpeaker();
+}
+
+function setMode(mode, { announce = false } = {}) {
+  settings = { ...store.getSettings(), mode };
+  store.saveSettings(settings);
+  applyMode(mode);
+  if (announce) {
+    speaker.unlock();
+    const t = mode === "serious" ? "Serious mode." : "Standard mode. Lighter touch.";
+    addNote(mode === "serious" ? "Serious mode engaged" : "Standard mode");
+    if (state === "idle") speaker.say(t);
+  }
+}
+
+function configureSpeaker() {
+  const serious = settings.mode === "serious";
+  speaker.configure({
+    voiceURI: settings.voiceURI,
+    rate: settings.rate * (serious ? 1.06 : 1),
+    pitch: settings.pitch * (serious ? 0.9 : 1),
+    enabled: settings.speak,
+    lang: settings.lang,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Conversation log
+
+function scrollLog() {
+  requestAnimationFrame(() => (el.log.scrollTop = el.log.scrollHeight));
+}
+
+function addEntry(cls, text = "") {
+  const div = document.createElement("div");
+  div.className = "entry " + cls;
+  div.textContent = text;
+  el.log.append(div);
+  while (el.log.children.length > 80) el.log.firstElementChild.remove();
+  scrollLog();
+  return div;
+}
+
+const addUser = (t) => addEntry("user", t);
+const addNote = (t) => addEntry("note", t);
+
+function addReply() {
+  const div = addEntry("jarvis");
+  let text = "";
+  return {
+    get text() {
+      return text;
+    },
+    append(t) {
+      text += t;
+      div.textContent = text.trimStart();
+      scrollLog();
+    },
+    fail(msg) {
+      div.classList.add("error");
+      div.textContent = (text.trim() ? text.trim() + "\n\n" : "") + msg;
+    },
+    interrupted() {
+      if (text.trim()) div.classList.add("cut");
+      else div.remove();
+    },
+    removeIfEmpty() {
+      if (!text.trim()) div.remove();
+    },
+  };
+}
+
+function addAction({ label, href, onClick }) {
+  const wrap = addEntry("action");
+  const btn = document.createElement(href ? "a" : "button");
+  btn.className = "action-btn";
+  btn.textContent = label;
+  if (href) {
+    btn.href = href;
+    if (/^https?:/i.test(href)) {
+      btn.target = "_blank";
+      btn.rel = "noopener";
+    }
+  } else {
+    btn.type = "button";
+    btn.addEventListener("click", async () => {
+      try {
+        await onClick();
+        btn.textContent = "✓ " + label;
+      } catch {}
+    });
+  }
+  wrap.append(btn);
+  scrollLog();
+}
+
+function renderHistory() {
+  const c = store.getConversation();
+  if (!c?.messages?.length) return;
+  const items = [];
+  for (const m of c.messages) {
+    if (m.role === "user" && Array.isArray(m.content)) {
+      const t = m.content.filter((b) => b.type === "text" && !b.text.startsWith("<context>")).map((b) => b.text).join(" ");
+      if (t) items.push(["user", t]);
+    } else if (m.role === "assistant" && Array.isArray(m.content)) {
+      const t = m.content.filter((b) => b.type === "text").map((b) => b.text).join(" ").trim();
+      if (t) items.push(["jarvis", t]);
+    }
+  }
+  items.slice(-20).forEach(([cls, t]) => addEntry(cls, t));
+}
+
+// ---------------------------------------------------------------------------
+// Sound (timer alarm)
+
+function unlockAudio() {
+  speaker.unlock();
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  audioCtx?.resume?.();
+}
+
+function beep(times = 3) {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime + 0.05;
+  for (let i = 0; i < times; i++) {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, t0 + i * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.4, t0 + i * 0.35 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.35 + 0.25);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0 + i * 0.35);
+    o.stop(t0 + i * 0.35 + 0.3);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tool hooks
+
+Object.assign(toolHooks, {
+  settings: () => store.getSettings(),
+  addAction,
+  addNote,
+  setMode: (m) => setMode(m),
+  onTimerDone(label) {
+    beep(6);
+    navigator.vibrate?.([400, 200, 400, 200, 400]);
+    const serious = settings.mode === "serious";
+    const title = settings.title || "sir";
+    const t = serious
+      ? `Timer done${label ? `: ${label}` : ""}.`
+      : `${title[0].toUpperCase() + title.slice(1)}, your ${label ? label + " " : ""}timer is done.`;
+    addEntry("jarvis alert", t);
+    speaker.say(t);
+  },
+  onTimersChanged(list) {
+    el.timers.replaceChildren(
+      ...list.map((t) => {
+        const s = document.createElement("span");
+        s.className = "timer-chip";
+        s.textContent = `${t.label || "Timer"} ${fmtDuration(t.remaining)}`;
+        return s;
+      })
+    );
+  },
+});
+
+// ---------------------------------------------------------------------------
+// The voice loop
+
+async function startListening({ auto = false } = {}) {
+  if (state !== "idle") return;
+  if (!canListen) {
+    el.input.focus();
+    return;
+  }
+  setState("listening");
+  el.live.textContent = "";
+  let text = "";
+  try {
+    text = await listener.listen({ lang: settings.lang, onInterim: (t) => (el.live.textContent = t) });
+  } catch (e) {
+    setState("idle");
+    addNote(e.message);
+    return;
+  }
+  if (state !== "listening") return;
+  setState("idle");
+  if (!text) {
+    el.live.textContent = "";
+    if (auto) el.hint.textContent = "Hands-free paused. Tap to speak";
+    return;
+  }
+  await handle(text, { voice: true });
+}
+
+async function handle(text, { voice }) {
+  text = text.trim();
+  if (!text) return;
+  settings = store.getSettings();
+  if (!settings.apiKey) {
+    openWelcome();
+    return;
+  }
+  el.live.textContent = "";
+  addUser(text);
+  busy = true;
+  setState("thinking");
+  configureSpeaker();
+  const reply = addReply();
+  let aborted = false;
+
+  brain.onText = (d) => {
+    reply.append(d);
+    speaker.feed(d);
+  };
+  brain.onStatus = (s) => {
+    el.status.textContent = s;
+  };
+
+  try {
+    const msg = await brain.ask(text, { voice });
+    if (msg?.stop_reason === "refusal" && !reply.text.trim()) {
+      const t = "I'm afraid I can't help with that one.";
+      reply.append(t);
+      speaker.feed(t);
+    }
+    reply.removeIfEmpty();
+    speaker.flush();
+  } catch (err) {
+    if (isAbort(err)) {
+      aborted = true;
+      reply.interrupted();
+    } else {
+      speaker.cancel();
+      const m = describeError(err);
+      reply.fail(m);
+      speaker.say(m);
+    }
+  }
+
+  await speaker.whenIdle();
+  busy = false;
+  setState("idle");
+  if (bargeIn) {
+    bargeIn = false;
+    return startListening();
+  }
+  if (!aborted && settings.handsFree && canListen) {
+    // Give the audio session a moment to switch from speaker to microphone.
+    setTimeout(() => startListening({ auto: true }), 350);
+  }
+}
+
+// Speech can also start outside a request (mode announcements, timers).
+speaker.onStart = () => {
+  if (state !== "listening") setState("speaking");
+};
+speaker.onIdle = () => {
+  if (state === "speaking") setState(busy ? "thinking" : "idle");
+};
+
+el.reactor.addEventListener("click", () => {
+  unlockAudio();
+  if (state === "listening") return listener.finish();
+  if (busy) {
+    // Tap while working cancels; tap while it's talking interrupts and listens.
+    bargeIn = state === "speaking";
+    brain.abort();
+    speaker.cancel();
+    return;
+  }
+  speaker.cancel();
+  setState("idle");
+  startListening();
+});
+
+el.composer.addEventListener("submit", (e) => {
+  e.preventDefault();
+  unlockAudio();
+  if (busy) return;
+  const t = el.input.value;
+  el.input.value = "";
+  el.input.blur();
+  listener.stop();
+  speaker.cancel();
+  setState("idle");
+  handle(t, { voice: false });
+});
+
+// ---------------------------------------------------------------------------
+// Header controls
+
+el.mode.addEventListener("click", () => setMode(settings.mode === "serious" ? "standard" : "serious", { announce: true }));
+
+el.newChat.addEventListener("click", () => {
+  brain.abort();
+  speaker.cancel();
+  listener.stop();
+  brain.newConversation();
+  el.log.replaceChildren();
+  addNote("New conversation");
+  setState("idle");
+});
+
+async function setHandsFree(on) {
+  settings = { ...store.getSettings(), handsFree: on };
+  store.saveSettings(settings);
+  el.handsFree.setAttribute("aria-pressed", String(on));
+  if (on) {
+    try {
+      wakeLock = await navigator.wakeLock?.request("screen");
+    } catch {}
+  } else {
+    wakeLock?.release?.().catch(() => {});
+    wakeLock = null;
+  }
+}
+
+el.handsFree.addEventListener("click", () => {
+  unlockAudio();
+  const on = !store.getSettings().handsFree;
+  setHandsFree(on);
+  addNote(on ? "Hands-free on: Jarvis listens again after each reply" : "Hands-free off");
+  if (on && state === "idle") startListening();
+});
+
+document.addEventListener("visibilitychange", async () => {
+  if (!document.hidden && store.getSettings().handsFree && !wakeLock) {
+    try {
+      wakeLock = await navigator.wakeLock?.request("screen");
+    } catch {}
+  }
+  if (document.hidden) wakeLock = null;
+});
+
+// Android "Install app" prompt.
+let installEvent = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEvent = e;
+  el.install.hidden = false;
+});
+el.install.addEventListener("click", async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  await installEvent.userChoice.catch(() => {});
+  installEvent = null;
+  el.install.hidden = true;
+});
+
+// ---------------------------------------------------------------------------
+// Welcome (API key)
+
+function openWelcome() {
+  if (!el.welcome.open) el.welcome.showModal();
+}
+
+$("#welcome-form").addEventListener("submit", (e) => {
+  const key = $("#w-key").value.trim();
+  if (!key) {
+    e.preventDefault();
+    return;
+  }
+  settings = { ...store.getSettings(), apiKey: key };
+  store.saveSettings(settings);
+  unlockAudio();
+  const greet =
+    settings.mode === "serious"
+      ? "Online."
+      : "Systems online. Good to meet you. Tap the reactor whenever you need me.";
+  addEntry("jarvis", greet);
+  speaker.say(greet);
+});
+
+// ---------------------------------------------------------------------------
+// Settings sheet
+
+function fillSelect(sel, options, value) {
+  sel.replaceChildren(
+    ...options.map(([v, label]) => {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = label;
+      return o;
+    })
+  );
+  sel.value = value;
+}
+
+function fillVoices() {
+  const voices = Speaker.voices()
+    .slice()
+    .sort((a, b) => (/^en/i.test(b.lang) - /^en/i.test(a.lang)) || a.name.localeCompare(b.name));
+  fillSelect(
+    $("#s-voice"),
+    [["", "Automatic (British voice if available)"], ...voices.map((v) => [v.voiceURI, `${v.name} (${v.lang})`])],
+    settings.voiceURI
+  );
+}
+
+function renderAutomations() {
+  const list = store.getAutomations();
+  const box = $("#automations");
+  box.replaceChildren(
+    ...list.map((a, i) => {
+      const row = document.createElement("div");
+      row.className = "auto-row";
+      row.innerHTML = `
+        <div class="auto-grid">
+          <input data-k="name" placeholder="Name, e.g. Do Not Disturb" aria-label="Automation name">
+          <select data-k="type" aria-label="Automation type">
+            <option value="shortcut">iPhone Shortcut</option>
+            <option value="webhook">Webhook (GET)</option>
+            <option value="webhook_post">Webhook (POST)</option>
+            <option value="link">Open link</option>
+          </select>
+          <input data-k="target" class="wide" aria-label="Shortcut name or URL">
+          <input data-k="description" class="wide" placeholder="What it does and what input it takes" aria-label="Description">
+        </div>
+        <button type="button" class="icon-btn small" aria-label="Delete automation">✕</button>`;
+      for (const input of row.querySelectorAll("[data-k]")) {
+        input.value = a[input.dataset.k] ?? "";
+        input.addEventListener("change", () => {
+          const all = store.getAutomations();
+          all[i] = { ...all[i], [input.dataset.k]: input.value.trim() };
+          store.saveAutomations(all);
+          updatePlaceholder(row);
+        });
+      }
+      updatePlaceholder(row);
+      row.querySelector("button").addEventListener("click", () => {
+        const all = store.getAutomations();
+        all.splice(i, 1);
+        store.saveAutomations(all);
+        renderAutomations();
+      });
+      return row;
+    })
+  );
+}
+
+function updatePlaceholder(row) {
+  const type = row.querySelector('[data-k="type"]').value;
+  row.querySelector('[data-k="target"]').placeholder =
+    type === "shortcut"
+      ? "Shortcut name exactly as in the Shortcuts app"
+      : type === "link"
+        ? "Link or app URL; {input} is replaced"
+        : "Webhook URL; {input} is replaced";
+}
+
+function renderMemories() {
+  const m = store.getMemories();
+  const ul = $("#memories");
+  if (!m.length) {
+    ul.innerHTML = '<li class="empty">Nothing yet. Say "remember that…"</li>';
+    return;
+  }
+  ul.replaceChildren(
+    ...m.map((fact, i) => {
+      const li = document.createElement("li");
+      const span = document.createElement("span");
+      span.textContent = fact;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "icon-btn small";
+      del.textContent = "✕";
+      del.setAttribute("aria-label", "Forget this");
+      del.addEventListener("click", () => {
+        const all = store.getMemories();
+        all.splice(i, 1);
+        store.saveMemories(all);
+        renderMemories();
+      });
+      li.append(span, del);
+      return li;
+    })
+  );
+}
+
+function openSettings() {
+  settings = store.getSettings();
+  $("#s-key").value = settings.apiKey;
+  fillSelect($("#s-model"), MODELS.map((m) => [m.id, m.label]), settings.model);
+  $("#s-effort").value = settings.effort;
+  $("#s-serious").checked = settings.mode === "serious";
+  $("#s-name").value = settings.userName;
+  $("#s-title").value = settings.title;
+  $("#s-speak").checked = settings.speak;
+  $("#s-rate").value = settings.rate;
+  $("#s-lang").value = settings.lang;
+  $("#s-autoopen").checked = settings.autoOpen;
+  fillVoices();
+  renderAutomations();
+  renderMemories();
+  el.settings.showModal();
+}
+
+function saveSettingsFromForm() {
+  const next = {
+    ...store.getSettings(),
+    apiKey: $("#s-key").value.trim(),
+    model: $("#s-model").value,
+    effort: $("#s-effort").value,
+    userName: $("#s-name").value.trim(),
+    title: $("#s-title").value.trim() || "sir",
+    speak: $("#s-speak").checked,
+    voiceURI: $("#s-voice").value,
+    rate: parseFloat($("#s-rate").value) || 1,
+    lang: $("#s-lang").value.trim(),
+    autoOpen: $("#s-autoopen").checked,
+  };
+  store.saveSettings(next);
+  settings = next;
+  configureSpeaker();
+}
+
+el.settingsBtn.addEventListener("click", openSettings);
+$("#settings-form").addEventListener("change", (e) => {
+  if (e.target.closest(".auto-row")) return;
+  if (e.target.id === "s-serious") return setMode(e.target.checked ? "serious" : "standard");
+  saveSettingsFromForm();
+});
+el.settings.addEventListener("close", saveSettingsFromForm);
+
+$("#s-test-voice").addEventListener("click", () => {
+  saveSettingsFromForm();
+  unlockAudio();
+  speaker.cancel();
+  speaker.say(settings.mode === "serious" ? "Voice check. Ready." : "At your service. How does this voice sound?");
+});
+
+$("#btn-add-automation").addEventListener("click", () => {
+  const all = store.getAutomations();
+  all.push({ name: "", description: "", type: "shortcut", target: "" });
+  store.saveAutomations(all);
+  renderAutomations();
+  $("#automations").lastElementChild?.querySelector("input")?.focus();
+});
+
+$("#btn-example-automations").addEventListener("click", () => {
+  const all = store.getAutomations();
+  for (const ex of EXAMPLE_AUTOMATIONS) {
+    if (all.some((a) => a.name === ex.name)) continue;
+    // Android has no Shortcuts app: start these as webhooks to fill in.
+    all.push(platform === "ios" ? { ...ex } : { ...ex, type: "webhook", target: "" });
+  }
+  store.saveAutomations(all);
+  renderAutomations();
+});
+
+$("#btn-clear-memories").addEventListener("click", () => {
+  if (!confirm("Forget everything Jarvis has saved to memory?")) return;
+  store.saveMemories([]);
+  renderMemories();
+});
+
+$("#btn-erase").addEventListener("click", () => {
+  if (!confirm("Erase the API key, memories, automations and conversation from this phone?")) return;
+  store.eraseEverything();
+  location.reload();
+});
+
+if (canSpeak) speechSynthesis.addEventListener?.("voiceschanged", () => {
+  configureSpeaker();
+  if (el.settings.open) fillVoices();
+});
+
+// ---------------------------------------------------------------------------
+// Boot
+
+applyMode(settings.mode);
+setState("idle");
+el.handsFree.setAttribute("aria-pressed", String(settings.handsFree));
+if (!canListen) el.handsFree.hidden = true;
+renderHistory();
+if (!settings.apiKey) openWelcome();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}

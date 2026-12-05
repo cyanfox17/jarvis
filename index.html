@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#02070d" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Jarvis" />
+    <meta name="description" content="Jarvis, a voice assistant for your phone." />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="css/style.css" />
+    <title>Jarvis</title>
+  </head>
+  <body data-mode="standard" data-state="idle">
+    <div class="backdrop" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <button class="icon-btn" id="btn-new" type="button" aria-label="New conversation" title="New conversation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+      <div class="brand">
+        <div class="brand-name">JARVIS</div>
+        <div class="status" id="status">Online</div>
+      </div>
+      <button class="icon-btn" id="btn-settings" type="button" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2" />
+          <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
+        </svg>
+      </button>
+    </header>
+
+    <div class="mode-row">
+      <button id="btn-mode" class="mode-switch" type="button" role="switch" aria-checked="false" aria-label="Serious mode">
+        <span class="mode-thumb" aria-hidden="true"></span>
+        <span class="mode-opt" data-v="standard">Standard</span>
+        <span class="mode-opt" data-v="serious">Serious</span>
+      </button>
+    </div>
+
+    <section class="hud">
+      <button id="reactor" class="reactor" type="button" aria-label="Tap to speak">
+        <span class="ring ring-outer"></span>
+        <span class="ring ring-ticks"></span>
+        <span class="ring ring-segments"></span>
+        <span class="ring ring-inner"></span>
+        <span class="core"></span>
+      </button>
+      <div class="caption">
+        <div id="hint" class="hint">Tap to speak</div>
+        <div id="live" class="live" aria-live="polite"></div>
+      </div>
+      <div id="timers" class="timers" aria-live="polite"></div>
+    </section>
+
+    <section id="log" class="log" aria-live="polite" aria-label="Conversation"></section>
+
+    <footer class="dock">
+      <button id="btn-handsfree" class="pill" type="button" aria-pressed="false" title="Keep listening after each reply">Hands-free</button>
+      <button id="btn-install" class="pill" type="button" hidden>Install</button>
+      <form id="composer" class="composer" autocomplete="off">
+        <input id="input" type="text" placeholder="Type a command" enterkeyhint="send" aria-label="Message Jarvis" />
+        <button type="submit" aria-label="Send">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
+        </button>
+      </form>
+    </footer>
+
+    <!-- Settings -->
+    <dialog id="dlg-settings" class="sheet">
+      <form method="dialog" class="sheet-inner" id="settings-form">
+        <header class="sheet-head">
+          <h2>Settings</h2>
+          <button value="close" class="icon-btn" aria-label="Close">✕</button>
+        </header>
+
+        <section>
+          <h3>Connection</h3>
+          <label>Anthropic API key
+            <input type="password" id="s-key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+          </label>
+          <p class="help">Stored only on this phone. Requests go straight from this phone to Anthropic. Create a key at platform.claude.com, under API keys.</p>
+          <label>Model <select id="s-model"></select></label>
+          <label>Response depth
+            <select id="s-effort">
+              <option value="low">Quick</option>
+              <option value="medium">Balanced</option>
+              <option value="high">Thorough</option>
+            </select>
+          </label>
+        </section>
+
+        <section>
+          <h3>Personality</h3>
+          <label class="row">Serious mode <input type="checkbox" id="s-serious" role="switch" /></label>
+          <p class="help">No jokes, no small talk, minimum words. You can also just say "serious mode" or "lighten up".</p>
+          <label>Your name <input id="s-name" placeholder="Optional" autocomplete="given-name" /></label>
+          <label>Address me as <input id="s-title" placeholder="sir" /></label>
+        </section>
+
+        <section>
+          <h3>Voice</h3>
+          <label class="row">Speak replies <input type="checkbox" id="s-speak" role="switch" /></label>
+          <label>Voice <select id="s-voice"></select></label>
+          <label>Speed <input type="range" id="s-rate" min="0.7" max="1.5" step="0.05" /></label>
+          <button type="button" id="s-test-voice" class="btn">Test voice</button>
+          <label>Speech recognition language <input id="s-lang" placeholder="Automatic (e.g. en-GB)" spellcheck="false" /></label>
+        </section>
+
+        <section>
+          <h3>Phone control</h3>
+          <label class="row">Open actions automatically <input type="checkbox" id="s-autoopen" role="switch" /></label>
+          <p class="help">Calls, texts, maps and apps open right away when the phone allows it. Otherwise a button appears to tap.</p>
+          <h4>Automations</h4>
+          <p class="help">Automations let Jarvis reach everything else: Do Not Disturb, alarms, Wi-Fi, volume, smart home. Jarvis sees each name and description and can run them by voice.</p>
+          <div id="automations" class="automations"></div>
+          <div class="btn-row">
+            <button type="button" id="btn-add-automation" class="btn">Add automation</button>
+            <button type="button" id="btn-example-automations" class="btn">Add starter set</button>
+          </div>
+          <details class="howto">
+            <summary>How to set up automations</summary>
+            <p><strong>iPhone:</strong> open the Shortcuts app and make a shortcut, for example "Jarvis DND" using the <em>Set Focus</em> action. Use <em>Shortcut Input</em> to read what Jarvis passes (like "on" or "7:30 AM"). Then add it here as an <em>iPhone Shortcut</em> with the exact shortcut name.</p>
+            <p><strong>Android:</strong> install MacroDroid (or Tasker or Home Assistant). Make a macro with a <em>Webhook</em> trigger and any action, such as Wi-Fi, volume or Do Not Disturb. Paste its webhook URL here as <em>Webhook (GET)</em>. Put <code>{input}</code> in the URL where Jarvis's input should go, or Jarvis adds it as <code>?input=</code>.</p>
+          </details>
+        </section>
+
+        <section>
+          <h3>Memory</h3>
+          <ul id="memories" class="memories"></ul>
+          <button type="button" id="btn-clear-memories" class="btn danger">Forget everything</button>
+        </section>
+
+        <section>
+          <h3>Install on your phone</h3>
+          <p class="help"><strong>iPhone:</strong> in Safari tap Share, then Add to Home Screen.<br /><strong>Android:</strong> in Chrome tap ⋮, then Install app (or Add to Home screen).</p>
+        </section>
+
+        <section>
+          <button type="button" id="btn-erase" class="btn danger">Erase all Jarvis data on this phone</button>
+        </section>
+      </form>
+    </dialog>
+
+    <!-- First run -->
+    <dialog id="dlg-welcome" class="sheet">
+      <form method="dialog" class="sheet-inner" id="welcome-form">
+        <h2>Bring Jarvis online</h2>
+        <p>Jarvis runs on Claude. Paste an Anthropic API key to start. It's stored only on this phone.</p>
+        <input type="password" id="w-key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" aria-label="Anthropic API key" />
+        <p class="help">No key yet? Create one at platform.claude.com, under API keys.</p>
+        <button class="btn primary" value="save">Start Jarvis</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

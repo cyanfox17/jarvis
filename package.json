@@ -1,0 +1,14 @@
+{
+  "name": "jarvis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jarvis - a voice assistant for your phone (installable web app)",
+  "scripts": {
+    "build": "esbuild build/sdk-entry.js --bundle --format=esm --minify --platform=browser --outfile=vendor/anthropic.js",
+    "serve": "npx --yes http-server -c-1 -p 8080 ."
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "esbuild": "^0.25.0"
+  }
+}
