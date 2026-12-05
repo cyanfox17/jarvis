@@ -110,6 +110,7 @@
           <label>Speed <input type="range" id="s-rate" min="0.7" max="1.5" step="0.05" /></label>
           <button type="button" id="s-test-voice" class="btn">Test voice</button>
           <label>Speech recognition language <input id="s-lang" placeholder="Automatic (e.g. en-GB)" spellcheck="false" /></label>
+          <button type="button" id="btn-wake-guide" class="btn">Say “Jarvis” to open it</button>
         </section>
 
         <section>
@@ -163,6 +164,30 @@
             <li>The first time each one runs, iPhone asks for permission. After it runs you're left in Shortcuts: tap <em>◀ Jarvis</em> at the top left to come back.</li>
           </ul>
         </section>
+        <section id="wake">
+          <h3>Say “Jarvis” to open it</h3>
+          <p class="help">Needs iOS 18 or later. Your iPhone listens for the word itself, so you don't need “Hey Siri”.</p>
+          <ol class="steps">
+            <li>Tap <strong>Copy my Jarvis link</strong> below.</li>
+            <li>In the <strong>Shortcuts</strong> app, tap <strong>+</strong>. Tap the name at the top and call it <strong>Jarvis</strong>.</li>
+            <li>Add these four actions, in this order: <strong>Dictate Text</strong>, <strong>URL Encode</strong>, <strong>Text</strong>, <strong>Open URLs</strong>.</li>
+            <li>Tap inside the <strong>Text</strong> box and paste your link. Then tap <strong>URL Encoded Text</strong> in the bar above the keyboard, so it sits right after <strong>q=</strong>. Tap <strong>Done</strong>.</li>
+            <li>Open <strong>Settings</strong>, <strong>Accessibility</strong>, <strong>Vocal Shortcuts</strong>, and tap <strong>Set Up Vocal Shortcuts</strong> (or <strong>Add Action</strong>). Scroll to <strong>Shortcuts</strong>, pick <strong>Jarvis</strong>, type the phrase <strong>Jarvis</strong>, and say it three times when asked.</li>
+          </ol>
+          <code id="wake-link" class="link-box"></code>
+          <div class="btn-row">
+            <button type="button" id="btn-copy-link" class="btn primary-inline">Copy my Jarvis link</button>
+          </div>
+          <p class="lead">Now say “Jarvis”, wait for the listening screen, and say what you need. Jarvis opens with the answer.</p>
+          <ul class="tips">
+            <li>It works while your iPhone is unlocked. “Hey Siri, Jarvis” runs it too.</li>
+            <li>It opens in <strong>Safari</strong>, which keeps its own copy of Jarvis, so paste your API key there once.</li>
+            <li>Safari won't let a page talk until you've tapped it, so the first answer shows on screen. Tap <strong>Tap to hear Jarvis</strong> to hear it.</li>
+            <li>Only want Jarvis on screen? Make the shortcut with just <strong>Open URLs</strong> and your link.</li>
+            <li>Safari opens a new tab each time. To clear old ones by themselves: Settings, Apps, Safari, Close Tabs, After One Day.</li>
+            <li>If you change your API key, copy the new link into the shortcut.</li>
+          </ul>
+        </section>
         <section>
           <h3>Recipes</h3>
           <div id="recipes" class="recipes"></div>
@@ -171,8 +196,7 @@
           <h3>Voice on iPhone</h3>
           <ul class="tips">
             <li>If voice input doesn't start from the home-screen icon (some iOS versions block it), tap the reactor to type and use the keyboard's microphone key, or open Jarvis in Safari, where voice works fully.</li>
-            <li><strong>"Hey Siri, Jarvis":</strong> make a shortcut named <em>Jarvis</em> with the action <em>Open URLs</em> and your Jarvis link. It opens Jarvis in Safari, which keeps its own copy of your settings, so enter your key there once.</li>
-            <li><strong>Double-tap the back of the phone:</strong> Settings, Accessibility, Touch, Back Tap, Double Tap, then pick the <em>Jarvis</em> shortcut.</li>
+            <li><strong>Double-tap the back of the phone</strong> to call Jarvis: Settings, Accessibility, Touch, Back Tap, Double Tap, then pick the <em>Jarvis</em> shortcut from above.</li>
             <li>For a better voice, download <em>Daniel (Enhanced)</em> in Settings, Accessibility, Spoken Content, Voices, English, then pick it in Jarvis settings.</li>
           </ul>
         </section>

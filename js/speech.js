@@ -121,7 +121,10 @@ export class Speaker {
     this.onStart = null;
     this.onIdle = null;
     this.onBoundary = null;
+    this.onBlocked = null;
     this._idleWaiters = [];
+    this._started = false; // speech has played on this page at least once
+    this._blocked = false; // the browser won't speak until the page is tapped
   }
 
   static voices() {
@@ -158,11 +161,13 @@ export class Speaker {
 
   // iOS only allows speech after a user gesture: call this from a tap handler.
   unlock() {
-    if (!canSpeak || this._unlocked) return;
+    if (!canSpeak || (this._unlocked && !this._blocked)) return;
     const u = new SpeechSynthesisUtterance(" ");
     u.volume = 0;
+    u.onstart = () => (this._started = true);
     speechSynthesis.speak(u);
     this._unlocked = true;
+    this._blocked = false;
   }
 
   feed(text) {
@@ -216,7 +221,7 @@ export class Speaker {
 
   _say(raw) {
     const text = cleanForSpeech(raw);
-    if (!text || !this.enabled || !canSpeak) return;
+    if (!text || !this.enabled || !canSpeak || this._blocked) return;
     const u = new SpeechSynthesisUtterance(text);
     if (this.voice) {
       u.voice = this.voice;
@@ -230,8 +235,12 @@ export class Speaker {
       this.queue = Math.max(0, this.queue - 1);
       if (this.queue === 0) this._idle();
     };
+    u.onstart = () => (this._started = true);
     u.onend = end;
-    u.onerror = end;
+    u.onerror = (e) => {
+      end();
+      if (e?.error === "not-allowed") this._block(); // Chrome: no tap yet
+    };
     u.onboundary = () => this.onBoundary?.();
     // Safari can silently drop an utterance queued right after cancel().
     const wait = 160 - (Date.now() - (this._cancelledAt || 0));
@@ -251,12 +260,22 @@ export class Speaker {
         this._watchdog = null;
         return;
       }
+      if (speechSynthesis.speaking) this._started = true;
       quietTicks = speechSynthesis.speaking || speechSynthesis.pending ? 0 : quietTicks + 1;
       if (quietTicks >= 3) {
         this.queue = 0;
         this._idle();
+        // Nothing has played and the page hasn't been tapped yet: Safari drops
+        // speech silently until it is.
+        if (!this._started && !this._unlocked) this._block();
       }
     }, 500);
+  }
+
+  _block() {
+    if (this._blocked) return;
+    this._blocked = true;
+    this.onBlocked?.();
   }
 }
 

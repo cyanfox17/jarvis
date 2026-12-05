@@ -160,6 +160,7 @@ function addAction({ label, href, onClick }) {
   }
   wrap.append(btn);
   scrollLog();
+  return wrap;
 }
 
 function renderHistory() {
@@ -177,6 +178,33 @@ function renderHistory() {
   }
   items.slice(-20).forEach(([cls, t]) => addEntry(cls, t));
 }
+
+// Safari won't let a page talk until it has been tapped, so when a Shortcut
+// opens Jarvis the first answer only shows on screen. One tap plays it.
+let hearBtn = null;
+
+function lastReply() {
+  const all = el.log.querySelectorAll(".entry.jarvis");
+  return all[all.length - 1]?.textContent || "";
+}
+
+function dropHearButton() {
+  hearBtn?.remove();
+  hearBtn = null;
+}
+
+speaker.onBlocked = () => {
+  if (hearBtn?.isConnected) return;
+  hearBtn = addAction({
+    label: "Tap to hear Jarvis",
+    onClick: () => {
+      dropHearButton();
+      unlockAudio();
+      speaker.cancel();
+      speaker.say(lastReply());
+    },
+  });
+};
 
 // ---------------------------------------------------------------------------
 // Sound (timer alarm)
@@ -296,6 +324,7 @@ async function handle(text, { voice }) {
     return;
   }
   el.live.textContent = "";
+  dropHearButton();
   addUser(text);
   busy = true;
   pendingOpen = null;
@@ -454,6 +483,36 @@ el.install.addEventListener("click", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Launch links: the "Jarvis" shortcut opens jarvis/?k=…&q=what you said.
+// k is derived from the API key, so only links made on this phone run by
+// themselves. A link from anywhere else just fills in the text box.
+
+async function launchToken(apiKey) {
+  if (!apiKey || !crypto.subtle) return "";
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("jarvis-launch:" + apiKey));
+  return [...new Uint8Array(hash).slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function launchLink() {
+  const k = await launchToken(store.getSettings().apiKey);
+  return location.origin + location.pathname + (k ? `?k=${k}&q=` : "?q=");
+}
+
+const params = new URLSearchParams(location.search);
+let launch = params.has("q") ? { text: (params.get("q") || "").trim().slice(0, 2000), key: params.get("k") || "" } : null;
+// Drop the query so a reload doesn't repeat the command.
+if (location.search) history.replaceState(null, "", location.pathname + location.hash);
+
+async function runLaunch() {
+  const l = launch;
+  launch = null;
+  if (!l?.text) return;
+  if (l.key && l.key === (await launchToken(store.getSettings().apiKey))) return handle(l.text, { voice: true });
+  el.input.value = l.text;
+  addNote("Opened from a link. Tap send to run it.");
+}
+
+// ---------------------------------------------------------------------------
 // Welcome (API key)
 
 function openWelcome() {
@@ -469,6 +528,7 @@ $("#welcome-form").addEventListener("submit", (e) => {
   settings = { ...store.getSettings(), apiKey: key };
   store.saveSettings(settings);
   unlockAudio();
+  if (launch?.text) return void runLaunch(); // opened by the Jarvis shortcut: answer it
   const greet =
     settings.mode === "serious"
       ? "Online."
@@ -476,7 +536,7 @@ $("#welcome-form").addEventListener("submit", (e) => {
   addEntry("jarvis", greet);
   speaker.say(greet);
   if (platform === "ios") {
-    addNote("To let Jarvis control your iPhone, set up a few shortcuts");
+    addNote("Set up a few shortcuts so Jarvis can control your iPhone and open when you say its name");
     addAction({ label: "iPhone setup guide", onClick: openGuide });
   }
 });
@@ -704,14 +764,35 @@ function renderGuide() {
   );
 }
 
-function openGuide() {
+let wakeLink = "";
+
+async function renderWakeLink() {
+  wakeLink = await launchLink();
+  $("#wake-link").textContent = wakeLink;
+}
+
+function openGuide({ section } = {}) {
   renderGuide();
+  renderWakeLink();
   if (!el.guide.open) el.guide.showModal();
+  if (section) $(section)?.scrollIntoView({ block: "start" });
 }
 
 el.guide = $("#dlg-iphone");
-$("#btn-iphone-guide").addEventListener("click", openGuide);
+$("#btn-iphone-guide").addEventListener("click", () => openGuide());
+$("#btn-wake-guide").addEventListener("click", () => openGuide({ section: "#wake" }));
 $("#btn-close-guide").addEventListener("click", () => el.guide.close());
+
+$("#btn-copy-link").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  const copied = () => {
+    btn.textContent = "Copied ✓";
+    setTimeout(() => (btn.textContent = "Copy my Jarvis link"), 2500);
+  };
+  // Select it too, so it can be copied by hand if the clipboard is refused.
+  getSelection()?.selectAllChildren($("#wake-link"));
+  navigator.clipboard?.writeText(wakeLink).then(copied, () => {});
+});
 
 $("#btn-clear-memories").addEventListener("click", () => {
   if (!confirm("Forget everything Jarvis has saved to memory?")) return;
@@ -737,10 +818,12 @@ applyMode(settings.mode);
 setState("idle");
 $("#btn-example-automations").hidden = platform === "ios";
 $("#btn-iphone-guide").hidden = platform === "android";
+$("#btn-wake-guide").hidden = platform === "android";
 el.handsFree.setAttribute("aria-pressed", String(settings.handsFree));
 if (!canListen) el.handsFree.hidden = true;
 renderHistory();
 if (!settings.apiKey) openWelcome();
+else runLaunch();
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});

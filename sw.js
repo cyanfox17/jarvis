@@ -2,7 +2,7 @@
 // arrive immediately) and from the cache when offline. API calls and other
 // sites are never cached.
 
-const CACHE = "jarvis-v2";
+const CACHE = "jarvis-v3";
 const SHELL = [
   "./",
   "index.html",
@@ -35,13 +35,15 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
   e.respondWith(
     fetch(req)
       .then((res) => {
         if (res.ok) {
+          // Cache by path only: launch links carry what was said in ?q=.
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          caches.open(CACHE).then((c) => c.put(url.origin + url.pathname, copy));
         }
         return res;
       })

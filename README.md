@@ -50,7 +50,22 @@ Open **Settings → Phone control → iPhone setup guide** in Jarvis. It has ste
 
 Any other shortcut works too: add it as an **iPhone Shortcut** automation with its exact name and a description. Inside the shortcut, **Shortcut Input** holds what Jarvis passes, such as "on" or "7:30 AM". Jarvis opens the shortcut once it has finished talking; after it runs, tap **◀ Jarvis** at the top left to come back.
 
-**Voice on iPhone.** Some iOS versions block voice input in apps opened from the home screen ([WebKit bug 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)). Jarvis notices when that happens and switches to typing; the keyboard's microphone key still dictates. Voice works fully when Jarvis is opened in Safari. For a hands-free start, make a shortcut named **Jarvis** with **Open URLs** and your Jarvis link, then say "Hey Siri, Jarvis" or set it as a Back Tap. Safari keeps its own copy of Jarvis's settings, so enter your key there once.
+**Voice on iPhone.** Some iOS versions block voice input in apps opened from the home screen ([WebKit bug 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)). Jarvis notices when that happens and switches to typing; the keyboard's microphone key still dictates. Voice works fully when Jarvis is opened in Safari.
+
+### Say "Jarvis" to open it (iPhone, iOS 18+)
+
+iOS 18's **Vocal Shortcuts** listens for a phrase you choose and runs a shortcut, with no "Hey Siri" needed. Jarvis uses it like this. The steps are also in the app, under **Settings → Voice → Say "Jarvis" to open it**, with a button that copies your personal link.
+
+1. In Jarvis, copy your link. It looks like `https://you.github.io/jarvis/?k=…&q=`.
+2. In Shortcuts, make a shortcut named **Jarvis** with four actions: **Dictate Text**, **URL Encode**, **Text** (paste the link, then insert **URL Encoded Text** after `q=`), and **Open URLs**.
+3. In Settings, open **Accessibility → Vocal Shortcuts → Set Up Vocal Shortcuts**. Pick the **Jarvis** shortcut, type the phrase **Jarvis**, and say it three times.
+
+Now say "Jarvis", wait for the listening screen, and say what you need. Jarvis opens in Safari with the request already sent.
+
+- The link carries what you said in `q`. `k` is derived from your API key, so only links made on your phone run by themselves. Any other `?q=` link just fills in the text box, and nothing is sent until you tap send.
+- Safari won't let a page talk until it has been tapped, so the first answer shows on screen with a **Tap to hear Jarvis** button. After that tap Jarvis speaks normally.
+- It only works while the phone is unlocked. It opens Safari rather than the home-screen app, and Safari keeps a separate copy of Jarvis's settings, so enter your key there once. "Hey Siri, Jarvis" and Back Tap (Settings → Accessibility → Touch → Back Tap) can run the same shortcut.
+- To just bring Jarvis on screen, make the shortcut with only **Open URLs** and the link.
 
 ### Android (MacroDroid, Tasker, Home Assistant)
 
@@ -61,7 +76,7 @@ Webhooks run in the background with no tap needed, which makes Android the most 
 
 ### What can't be done
 
-Phones only let apps open other apps in response to a tap. When the phone blocks an automatic hand-off, Jarvis shows a button to tap instead. Jarvis can't read your screen, notifications, messages or contacts. Timers only ring while Jarvis is open, so use an alarm automation for anything important.
+Phones only let apps open other apps in response to a tap, and Safari only lets a page speak after a tap. When the phone blocks an automatic hand-off, Jarvis shows a button to tap instead. Jarvis can't read your screen, notifications, messages or contacts. Timers only ring while Jarvis is open, so use an alarm automation for anything important.
 
 ## Privacy
 
