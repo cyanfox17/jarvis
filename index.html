@@ -3,65 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mudra · Hand-sign sorcery</title>
-  <meta name="description" content="A webcam spell-casting game. Make hand signs at your camera to cast bolts, fire, shields, lightning, portals and time magic against waves of shadow creatures.">
+  <title>Mudra · Finger sorcery</title>
+  <meta name="description" content="A keyboard-and-mouse spell game. Each finger is a key: raise the index finger for a bolt, all five for a shield, and cast against waves of shadow creatures.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307051a'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23e9c46a' stroke-width='3'/%3E%3Cpath d='M32 12 49 42H15Z M32 52 15 22h34Z' fill='none' stroke='%23e9c46a' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/controls.css">
 </head>
 <body>
-  <video id="cam" playsinline muted aria-hidden="true"></video>
   <canvas id="stage" aria-hidden="true"></canvas>
 
   <main id="ui">
-    <!-- First screen: ask for the camera -->
-    <section class="screen" id="scr-boot" data-active>
-      <div class="boot">
-        <h1 class="logo">Mudra</h1>
-        <p class="tag">Hand-sign sorcery. Your camera reads the shape of your hands, and every sign casts a spell.</p>
-        <button class="btn primary" id="btn-wake" type="button">Open the camera</button>
-        <button class="btn link" id="btn-mouse" type="button">No camera? Play with mouse and keys</button>
-        <div class="boot-status" id="boot-status" role="status" aria-live="polite"></div>
-        <p class="fine">Your video never leaves this device: the hand tracking runs inside your browser.</p>
-      </div>
-    </section>
-
     <!-- Main menu -->
-    <section class="screen" id="scr-title">
+    <section class="screen" id="scr-title" data-active>
       <div class="title">
         <h1 class="logo">Mudra</h1>
-        <p class="tag">Speak with your hands. The rift answers.</p>
+        <p class="tag">Finger sorcery. Every finger is a key, and the mouse is where your hand is.</p>
         <nav class="menu" aria-label="Main menu">
-          <button class="btn primary" type="button" data-go="play" data-dwell>Begin the trial</button>
-          <button class="btn" type="button" data-go="book" data-dwell>Spellbook</button>
-          <button class="btn" type="button" data-go="settings" data-dwell>Settings</button>
+          <button class="btn primary" type="button" data-go="play">Begin the trial</button>
+          <button class="btn" type="button" data-go="book">Spellbook</button>
+          <button class="btn" type="button" data-go="settings">Settings</button>
         </nav>
         <p class="hint" id="title-hint"></p>
         <p class="best" id="title-best"></p>
       </div>
-      <footer class="cam-status" id="cam-status" aria-live="polite"></footer>
     </section>
 
     <!-- Spellbook -->
     <section class="screen scroll" id="scr-book">
       <div class="sheet">
         <header class="bar">
-          <button class="btn ghost" type="button" data-go="title" data-dwell>Back</button>
+          <button class="btn ghost" type="button" data-go="title">Back</button>
           <div>
             <h2>Spellbook</h2>
-            <p>Six basic signs. Practise each one three times to master it.</p>
+            <p>Six signs, each a pattern of fingers. Practise each one three times to master it.</p>
           </div>
           <span class="pill" id="mastery-count"></span>
         </header>
         <div class="cards" id="cards"></div>
         <section class="tips">
-          <h3>Getting the camera to read you</h3>
+          <h3>Playing with your fingers</h3>
           <ul>
-            <li>Sit an arm's length from the camera with your hands at chest height, palms facing it.</li>
-            <li>Light your hands from the front. A bright window behind you makes them hard to see.</li>
-            <li>Hold each sign clearly for a moment; the coloured lines on your hand show what the camera sees.</li>
+            <li>Rest your left hand on the home row: A, S, D and F for the pinky, ring, middle and index fingers, with your thumb on Space.</li>
+            <li>Move the mouse to aim. Your hand, and every spell, goes where the cursor is.</li>
+            <li>Finger keys can be changed in Settings. Hold mode raises a finger while its key is held. Toggle mode flips a finger each time you press its key.</li>
           </ul>
         </section>
       </div>
@@ -71,7 +58,7 @@
     <section class="screen scroll" id="scr-settings">
       <div class="sheet narrow">
         <header class="bar">
-          <button class="btn ghost" type="button" data-go="title" data-dwell>Back</button>
+          <button class="btn ghost" type="button" data-go="title">Back</button>
           <div>
             <h2>Settings</h2>
             <p>Saved on this device.</p>
@@ -87,19 +74,28 @@
             </div>
           </fieldset>
           <fieldset>
-            <legend>Picture</legend>
-            <label class="toggle"><input type="checkbox" name="showCamera"><span>Show the camera picture<small>Off swaps it for a starry void</small></span></label>
-            <label class="toggle"><input type="checkbox" name="handLines"><span>Trace my hands<small>Glowing lines show what the camera sees</small></span></label>
-            <label class="toggle"><input type="checkbox" name="mirror"><span>Mirror view<small>Move right, and your image moves right</small></span></label>
+            <legend>Finger keys</legend>
+            <p class="note">Click a finger, then press the key you want for it. Two fingers can't share a key: the keys swap.</p>
+            <div class="keys" id="keys">
+              <button class="keybtn" type="button" data-bind="0"></button>
+              <button class="keybtn" type="button" data-bind="1"></button>
+              <button class="keybtn" type="button" data-bind="2"></button>
+              <button class="keybtn" type="button" data-bind="3"></button>
+              <button class="keybtn" type="button" data-bind="4"></button>
+            </div>
+            <button class="btn ghost small" type="button" id="btn-keys-reset">Reset to A S D F Space</button>
+          </fieldset>
+          <fieldset>
+            <legend>How fingers respond</legend>
+            <div class="seg" role="radiogroup">
+              <label><input type="radio" name="mode" value="hold"><span>Hold<small>A finger is up while its key is held. Quick, the default.</small></span></label>
+              <label><input type="radio" name="mode" value="toggle"><span>Toggle<small>Each press raises or lowers that finger. Stays put, no holding.</small></span></label>
+            </div>
           </fieldset>
           <fieldset>
             <legend>Sound</legend>
             <label class="range"><span>Volume</span><input type="range" name="volume" min="0" max="100" step="5"></label>
             <label class="toggle"><input type="checkbox" name="music"><span>Music</span></label>
-          </fieldset>
-          <fieldset>
-            <legend>Keyboard and mouse</legend>
-            <p class="keys">Hold <kbd>1</kbd> bolt (or hold the mouse button) · <kbd>2</kbd> fist, let go to burst · <kbd>3</kbd> shield · <kbd>4</kbd> storm · <kbd>5</kbd> rift: hold and circle the mouse · <kbd>6</kbd> stasis · <kbd>Esc</kbd> pause. Spells go where the mouse is.</p>
           </fieldset>
         </form>
       </div>
@@ -121,15 +117,18 @@
           <span id="combo"></span>
           <span id="wave-label"></span>
         </div>
-        <button class="btn icon" id="btn-pause" type="button" aria-label="Pause" data-dwell>
+        <button class="btn icon" id="btn-pause" type="button" aria-label="Pause">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
         </button>
       </div>
-      <div class="hands-seen" id="hands-seen" aria-live="polite"></div>
+      <div class="finger-panel" aria-label="Your fingers">
+        <div class="sign-name" id="sign-name">No sign</div>
+        <div class="fingers" id="fingers"></div>
+      </div>
       <div class="spellbar" id="spellbar"></div>
     </div>
 
-    <!-- Practice guide (spellbook practice) -->
+    <!-- Practice guide -->
     <aside id="practice" hidden>
       <div class="p-glyph" id="p-glyph"></div>
       <h2 id="p-name"></h2>
@@ -138,8 +137,8 @@
       <div class="p-live" id="p-live"></div>
       <div class="p-goal"><span id="p-goal-text"></span><div class="pips" id="p-pips"></div></div>
       <div class="p-actions">
-        <button class="btn ghost" type="button" id="p-back" data-dwell>Spellbook</button>
-        <button class="btn" type="button" id="p-next" data-dwell>Next spell</button>
+        <button class="btn ghost" type="button" id="p-back">Spellbook</button>
+        <button class="btn" type="button" id="p-next">Next spell</button>
       </div>
     </aside>
 
@@ -149,8 +148,8 @@
         <h2>Paused</h2>
         <p>The rift waits for you.</p>
         <div class="menu">
-          <button class="btn primary" type="button" id="btn-resume" data-dwell>Resume</button>
-          <button class="btn" type="button" id="btn-quit" data-dwell>Leave the trial</button>
+          <button class="btn primary" type="button" id="btn-resume">Resume</button>
+          <button class="btn" type="button" id="btn-quit">Leave the trial</button>
         </div>
       </div>
     </section>
@@ -168,16 +167,15 @@
         </dl>
         <p class="cast-summary" id="st-casts"></p>
         <div class="menu row">
-          <button class="btn primary" type="button" id="btn-retry" data-dwell>Try again</button>
-          <button class="btn" type="button" data-go="book" data-dwell>Spellbook</button>
-          <button class="btn" type="button" data-go="title" data-dwell>Menu</button>
+          <button class="btn primary" type="button" id="btn-retry">Try again</button>
+          <button class="btn" type="button" data-go="book">Spellbook</button>
+          <button class="btn" type="button" data-go="title">Menu</button>
         </div>
       </div>
     </section>
 
     <div id="castname" aria-live="polite"></div>
     <div id="banner" aria-live="polite"><h2 id="banner-title"></h2><p id="banner-sub"></p></div>
-    <div id="cursor" hidden><i></i></div>
   </main>
 
   <script type="module" src="js/main.js"></script>

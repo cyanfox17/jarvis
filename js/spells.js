@@ -1,62 +1,61 @@
-// The spellbook, and the Caster that turns steady hand signs into spells.
+// The spellbook, and the Caster that turns held finger patterns into spells.
 
 import { POSE, CircleDetector } from './gestures.js';
 import { clamp, TAU, rand } from './util.js';
 import { glow, drawSigil, sigil, boltPath, strokePath, rgba } from './fx.js';
 
+const list = (k) => ['thumb', 'index', 'middle', 'ring', 'pinky'].map((f) => k[f]).join(' ');
+
+// k holds the key label for each finger, e.g. { thumb: 'Space', index: 'F', ... }.
 export const SPELLS = [
   {
-    id: 'bolt', name: 'Arcane Bolt', pose: POSE.POINT, color: '#5cc8ff', key: '1',
-    sign: 'Point one finger',
-    how: 'Point at a foe. Seeking bolts fly from your fingertip for as long as you hold the sign.',
-    cost: 4, cooldown: 0.19, costLabel: '4 mana a bolt',
+    id: 'bolt', name: 'Arcane Bolt', pose: POSE.POINT, color: '#5cc8ff', cost: 4, cooldown: 0.19, costLabel: '4 mana a bolt',
+    how: 'Put the cursor on a foe and hold the index finger. Seeking bolts fly at the foe under the cursor, or along the aim line if there is none.',
+    sign: (k) => `Index finger: ${k.index}`, short: (k) => k.index,
   },
   {
-    id: 'burst', name: 'Ember Burst', pose: POSE.FIST, color: '#ff7a2e', key: '2',
-    sign: 'Make a fist, then open it',
-    how: 'Clench to gather fire (hold longer for a bigger blast), then fling your fingers open. It lands on the foe nearest your hand.',
-    cost: 20, cooldown: 0.5, costLabel: '20 mana',
+    id: 'burst', name: 'Ember Burst', pose: POSE.FIST, color: '#ff7a2e', cost: 20, cooldown: 0.5, costLabel: '20 mana',
+    how: 'Hold the left mouse button, close all five fingers into a fist, hold it, then open them. The longer the fist, the bigger the blast. It lands on the foe under the cursor.',
+    sign: () => 'Mouse held: clench, then open all five', short: () => 'Clench',
   },
   {
-    id: 'shield', name: 'Rune Shield', pose: POSE.OPEN, color: '#ffc94a', key: '3',
-    sign: 'Show an open palm',
-    how: 'A ward forms on your palm. Move it into the path of hexes and charging foes: hexes bounce back at whoever cast them.',
-    cost: 7, cooldown: 0, costLabel: '7 mana a second',
+    id: 'shield', name: 'Rune Shield', pose: POSE.OPEN, color: '#ffc94a', cost: 7, cooldown: 0, costLabel: '7 mana a second',
+    how: 'Hold all five fingers up. A ward forms at the cursor: move it into the path of hexes and charging foes to bounce them back.',
+    sign: (k) => `All five up: ${list(k)}`, short: () => 'All five',
   },
   {
-    id: 'storm', name: 'Storm Chain', pose: POSE.HORNS, color: '#a98bff', key: '4',
-    sign: 'Index and pinky up',
-    how: 'Lightning leaps from your hand to the foe you aim at, then on through up to three more.',
-    cost: 24, cooldown: 1.1, costLabel: '24 mana',
+    id: 'storm', name: 'Storm Chain', pose: POSE.HORNS, color: '#a98bff', cost: 24, cooldown: 1.1, costLabel: '24 mana',
+    how: 'Index and pinky up. Lightning leaps from the cursor to the foe under it, then on through up to three more.',
+    sign: (k) => `Index and pinky: ${k.index} + ${k.pinky}`, short: (k) => `${k.index}+${k.pinky}`,
   },
   {
-    id: 'rift', name: 'Rift Portal', pose: POSE.VICTORY, color: '#ff4fd8', key: '5',
-    sign: 'Two fingers up, trace a circle',
-    how: 'Hold two fingers up and draw a circle in the air. A portal opens there and swallows every foe that drifts inside.',
-    cost: 40, cooldown: 7, costLabel: '40 mana',
+    id: 'rift', name: 'Rift Portal', pose: POSE.VICTORY, color: '#ff4fd8', cost: 40, cooldown: 7, costLabel: '40 mana',
+    how: 'Hold index and middle up, then trace a circle with the mouse. A portal opens inside it and swallows every foe that drifts in.',
+    sign: (k) => `Index and middle: ${k.index} + ${k.middle}, then circle`, short: (k) => `${k.index}+${k.middle}`,
   },
   {
-    id: 'stasis', name: 'Chrono Stasis', pose: POSE.THUMB, color: '#3ee6b0', key: '6',
-    sign: 'Thumbs up',
-    how: 'Hold a thumbs-up for half a second to slow time for every foe and hex for six seconds.',
-    cost: 50, cooldown: 20, costLabel: '50 mana',
+    id: 'stasis', name: 'Chrono Stasis', pose: POSE.THUMB, color: '#3ee6b0', cost: 50, cooldown: 20, costLabel: '50 mana',
+    how: 'Thumb only, held for half a second. Slows every foe and hex for six seconds.',
+    sign: (k) => `Thumb only: ${k.thumb}`, short: (k) => k.thumb,
   },
 ];
 export const SPELL = Object.fromEntries(SPELLS.map((s) => [s.id, s]));
 
 export const POSE_INFO = {
-  [POSE.OPEN]: { label: 'Open palm', color: SPELL.shield.color },
+  [POSE.OPEN]: { label: 'All five up', color: SPELL.shield.color },
   [POSE.FIST]: { label: 'Fist', color: SPELL.burst.color },
-  [POSE.POINT]: { label: 'Pointing', color: SPELL.bolt.color },
-  [POSE.VICTORY]: { label: 'Two fingers', color: SPELL.rift.color },
-  [POSE.HORNS]: { label: 'Horns', color: SPELL.storm.color },
-  [POSE.THUMB]: { label: 'Thumbs up', color: SPELL.stasis.color },
-  [POSE.NONE]: { label: 'Reading your hand', color: '#c9d2ff' },
+  [POSE.POINT]: { label: 'Index up', color: SPELL.bolt.color },
+  [POSE.VICTORY]: { label: 'Index and middle', color: SPELL.rift.color },
+  [POSE.HORNS]: { label: 'Index and pinky', color: SPELL.storm.color },
+  [POSE.THUMB]: { label: 'Thumb only', color: SPELL.stasis.color },
+  [POSE.NONE]: { label: 'No sign', color: '#c9d2ff' },
 };
 
 const SHIELD_DELAY = 0.22;
 const THUMB_HOLD = 0.5;
-const BURST_WINDOW = 0.5;
+const CLENCH_MIN = 0.35;   // a fist shorter than this does not burst
+const CLENCH_MAX = 1.25;   // a fist this long gives full power
+const FIST_TO_OPEN = 0.6;  // the hand must open again within this time of the fist ending
 
 export class Caster {
   constructor(world, sound, fx) {
@@ -75,21 +74,21 @@ export class Caster {
     this.ready = {};
   }
 
+  cool(id) { return SPELL[id].cooldown * (this.cdScale[id] ?? 1); }
+
   /** 0 when ready, up to 1 right after casting (drives the HUD cooldown sweep). */
   cooldownLeft(id, now) {
-    const s = SPELL[id];
-    if (!s.cooldown || !this.ready[id]) return 0;
+    if (!SPELL[id].cooldown || !this.ready[id]) return 0;
     return clamp((this.ready[id] - now) / this.cool(id), 0, 1);
   }
-
-  cool(id) { return SPELL[id].cooldown * (this.cdScale[id] ?? 1); }
 
   handState(hand) {
     let st = this.state.get(hand.id);
     if (!st) {
       st = {
-        pose: POSE.NONE, since: 0, fistEnd: -1, fistCharge: 0, charge: 0, nextBolt: 0,
-        shield: false, thumbUsed: false, target: null, chargeSfx: false,
+        pose: POSE.NONE, since: 0, charge: 0, nextBolt: 0, shield: false, shieldBroken: false,
+        target: null, announced: false, thumbUsed: false, chargeSfx: false,
+        fistStart: 0, fistEnd: -9, fistDur: 0, fistArmed: false,
         circle: new CircleDetector({ minRadius: 36 }), trail: [], seen: 0, lastTrace: 0,
       };
       this.state.set(hand.id, st);
@@ -112,7 +111,7 @@ export class Caster {
     return false;
   }
 
-  /** Called every frame with the hands currently in view. */
+  /** Called every frame with the hands in play. */
   update(hands, now, dt) {
     const w = this.world;
     const shields = [];
@@ -123,25 +122,29 @@ export class Caster {
       const held = now - st.since;
       st.target = null;
       if (!this.enabled) continue;
+      const p = hand.palm;
 
       switch (hand.pose) {
         case POSE.POINT: {
-          st.target = w.pickTarget(hand.tip.x, hand.tip.y, hand.aimOk ? hand.aim : null);
+          st.target = w.pickTarget(p.x, p.y);
           if (held > 0.12 && now >= st.nextBolt) {
             st.nextBolt = now + SPELL.bolt.cooldown;
-            if (this.spend(SPELL.bolt, hand.tip.x, hand.tip.y)) {
-              w.fireBolt(hand.tip.x, hand.tip.y, hand.aimOk ? hand.aim : null, st.target);
+            const tip = hand.tips.index;
+            if (this.spend(SPELL.bolt, tip.x, tip.y)) {
+              w.fireBolt(tip.x, tip.y, hand.aim, st.target);
               if (!st.announced) { w.announce('bolt'); st.announced = true; }
             }
           }
           break;
         }
         case POSE.FIST: {
-          st.charge = clamp((held - 0.1) / 1.1, 0, 1);
+          // Only a fist made while the mouse button is held charges.
+          if (!hand.grip) st.fistArmed = false;
+          st.charge = st.fistArmed ? clamp((held - 0.1) / 1.1, 0, 1) : 0;
           if (held > 0.15 && !st.chargeSfx) { st.chargeSfx = true; this.sound.play('charge'); }
           if (Math.random() < 0.5 + st.charge) {
             const a = rand(TAU), r = hand.size * (0.9 + rand(0.6));
-            this.fx.add({ x: hand.palm.x + Math.cos(a) * r, y: hand.palm.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, drag: 0, size: rand(5, 10), life: 0.35, color: SPELL.burst.color });
+            this.fx.add({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.4, vy: -Math.sin(a) * r * 2.4, drag: 0, size: rand(5, 10), life: 0.35, color: SPELL.burst.color });
           }
           break;
         }
@@ -154,31 +157,29 @@ export class Caster {
             }
             if (w.drain(SPELL.shield.cost * dt)) {
               const u = w.unitScale();
-              shields.push({ id: hand.id, x: hand.palm.x, y: hand.palm.y, r: clamp(hand.size * 1.3, 85 * u, 190 * u), age: held - SHIELD_DELAY });
+              shields.push({ id: hand.id, x: p.x, y: p.y, r: clamp(hand.size * 1.3, 85 * u, 190 * u), age: held - SHIELD_DELAY });
             } else {
               st.shield = false;
               st.shieldBroken = true;
-              this.fizzle(hand.palm.x, hand.palm.y, 'Shield faded: out of mana');
+              this.fizzle(p.x, p.y, 'Shield faded: out of mana');
             }
           }
           break;
         }
         case POSE.HORNS: {
-          st.target = w.pickTarget(hand.tip.x, hand.tip.y, hand.aimOk ? hand.aim : null);
+          st.target = w.pickTarget(p.x, p.y);
           if (held > 0.18 && now >= (this.ready.storm || 0)) {
             this.ready.storm = now + this.cool('storm');
-            if (this.spend(SPELL.storm, hand.tip.x, hand.tip.y)) {
-              w.castStorm(hand.tip.x, hand.tip.y, st.target);
+            if (this.spend(SPELL.storm, p.x, p.y)) {
+              w.castStorm(p.x, p.y, st.target, hand.aim);
               w.announce('storm');
             }
           }
           break;
         }
         case POSE.VICTORY: {
-          const x = (hand.tips.index.x + hand.tips.middle.x) / 2;
-          const y = (hand.tips.index.y + hand.tips.middle.y) / 2;
-          st.trail.push({ x, y, t: now });
-          const hit = st.circle.add(x, y, now * 1000);
+          st.trail.push({ x: p.x, y: p.y, t: now });
+          const hit = st.circle.add(p.x, p.y, now * 1000);
           if (st.circle.progress > 0.25 && now - st.lastTrace > 0.12) {
             st.lastTrace = now;
             this.sound.play('trace', { power: st.circle.progress });
@@ -198,8 +199,8 @@ export class Caster {
           st.charge = clamp(held / THUMB_HOLD, 0, 1);
           if (held >= THUMB_HOLD && !st.thumbUsed) {
             st.thumbUsed = true;
-            if (now < (this.ready.stasis || 0)) this.fizzle(hand.palm.x, hand.palm.y, 'Time resists: wait for it');
-            else if (this.spend(SPELL.stasis, hand.palm.x, hand.palm.y)) {
+            if (now < (this.ready.stasis || 0)) this.fizzle(p.x, p.y, 'Time resists: wait for it');
+            else if (this.spend(SPELL.stasis, p.x, p.y)) {
               this.ready.stasis = now + this.cool('stasis');
               w.castStasis();
               w.announce('stasis');
@@ -210,30 +211,32 @@ export class Caster {
         default:
           break;
       }
-      // Trail fades out behind the fingers.
+      // The rift trail fades out behind the cursor.
       while (st.trail.length && now - st.trail[0].t > 0.9) st.trail.shift();
     }
-    // Forget hands that left the view.
     for (const [id, st] of this.state) if (now - st.seen > 1) this.state.delete(id);
     w.setShields(shields);
   }
 
   changePose(hand, st, prev, next, now) {
+    if (prev === POSE.OPEN) {
+      st.shield = false;
+      st.shieldBroken = false;
+    }
+    if (next === POSE.FIST) {
+      st.fistStart = now;
+      st.fistArmed = !!hand.grip;
+    }
     if (prev === POSE.FIST) {
       st.fistEnd = now;
-      st.fistCharge = now - st.since > 0.12 ? Math.max(0.15, st.charge) : 0;
+      st.fistDur = now - st.fistStart;
     }
-    if (next === POSE.OPEN && this.enabled && st.fistCharge > 0 && now - st.fistEnd < BURST_WINDOW) {
-      if (now >= (this.ready.burst || 0) && this.spend(SPELL.burst, hand.palm.x, hand.palm.y)) {
-        this.ready.burst = now + this.cool('burst');
-        this.world.fireBurst(hand.palm.x, hand.palm.y, st.fistCharge);
-        this.world.announce('burst');
-      }
-      st.fistCharge = 0;
+    if (next === POSE.OPEN && st.fistArmed && now - st.fistEnd < FIST_TO_OPEN && st.fistDur >= CLENCH_MIN) {
+      st.fistArmed = false;
+      this.burst(hand, st, now);
     }
     if (prev === POSE.VICTORY) st.circle.reset();
     if (prev === POSE.POINT) st.announced = false;
-    if (prev === POSE.OPEN) { st.shield = false; st.shieldBroken = false; }
     st.thumbUsed = false;
     st.chargeSfx = false;
     st.charge = 0;
@@ -241,7 +244,17 @@ export class Caster {
     st.since = now;
   }
 
-  /** Effects that stick to the hands: charge orbs, traced trails, aim reticles. */
+  burst(hand, st, now) {
+    if (now < (this.ready.burst || 0)) return;
+    const power = clamp((st.fistDur - CLENCH_MIN) / (CLENCH_MAX - CLENCH_MIN), 0, 1) * 0.85 + 0.15;
+    const p = hand.palm;
+    if (!this.spend(SPELL.burst, p.x, p.y)) return;
+    this.ready.burst = now + this.cool('burst');
+    this.world.fireBurst(p.x, p.y, power, hand.aim);
+    this.world.announce('burst');
+  }
+
+  /** Effects that stay with the hand: charge glows, lightning, the rift trail, the reticle. */
   draw(ctx, hands, now) {
     if (!this.enabled) return;
     ctx.save();
@@ -249,20 +262,22 @@ export class Caster {
     for (const hand of hands) {
       const st = this.state.get(hand.id);
       if (!st) continue;
-      const t = now - st.since;
+      const p = hand.palm;
       switch (hand.pose) {
-        case POSE.POINT:
-          glow(ctx, hand.tip.x, hand.tip.y, 26 + Math.sin(now * 30) * 4, SPELL.bolt.color, 0.9);
+        case POSE.POINT: {
+          const tip = hand.tips.index;
+          glow(ctx, tip.x, tip.y, 26 + Math.sin(now * 30) * 4, SPELL.bolt.color, 0.9);
           if (st.target) drawReticle(ctx, st.target.sx, st.target.sy, st.target.sr * 1.35, SPELL.bolt.color, now);
           break;
+        }
         case POSE.FIST: {
           const r = 18 + st.charge * 46;
-          glow(ctx, hand.palm.x, hand.palm.y, r * 2.2, SPELL.burst.color, 0.55 + st.charge * 0.4);
-          glow(ctx, hand.palm.x, hand.palm.y, r, '#ffe2a8', 0.9);
+          glow(ctx, p.x, p.y, r * 2.2, SPELL.burst.color, 0.55 + st.charge * 0.4);
+          glow(ctx, p.x, p.y, r, '#ffe2a8', 0.9);
           if (st.charge >= 1) {
             ctx.strokeStyle = rgba(SPELL.burst.color, 0.6 + Math.sin(now * 14) * 0.3);
             ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.arc(hand.palm.x, hand.palm.y, r * 1.6, 0, TAU); ctx.stroke();
+            ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, TAU); ctx.stroke();
           }
           break;
         }
@@ -279,43 +294,46 @@ export class Caster {
           const c = SPELL.stasis.color;
           ctx.strokeStyle = rgba(c, 0.25);
           ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.arc(hand.palm.x, hand.palm.y, hand.size * 0.9, 0, TAU); ctx.stroke();
+          ctx.beginPath(); ctx.arc(p.x, p.y, hand.size * 0.9, 0, TAU); ctx.stroke();
           ctx.strokeStyle = c;
-          ctx.beginPath(); ctx.arc(hand.palm.x, hand.palm.y, hand.size * 0.9, -Math.PI / 2, -Math.PI / 2 + st.charge * TAU); ctx.stroke();
+          ctx.beginPath(); ctx.arc(p.x, p.y, hand.size * 0.9, -Math.PI / 2, -Math.PI / 2 + st.charge * TAU); ctx.stroke();
           break;
         }
-        case POSE.OPEN:
-          if (t < SHIELD_DELAY) drawSigil(ctx, sigil(SPELL.shield.color, 'ward', 256), hand.palm.x, hand.palm.y, Math.min(hand.size * 1.3, 190) * (t / SHIELD_DELAY), now, 0.4);
+        case POSE.OPEN: {
+          const t = now - st.since;
+          if (t < SHIELD_DELAY) drawSigil(ctx, sigil(SPELL.shield.color, 'ward', 256), p.x, p.y, Math.min(hand.size * 1.3, 190) * (t / SHIELD_DELAY), now, 0.4);
           break;
+        }
         default:
           break;
       }
-      // Rift tracing trail
-      if (st.trail.length > 1) {
-        const c = SPELL.rift.color;
-        for (let i = 1; i < st.trail.length; i++) {
-          const p = st.trail[i - 1], q = st.trail[i];
-          const a = 1 - (now - q.t) / 0.9;
-          ctx.strokeStyle = rgba(c, a * 0.35);
-          ctx.lineWidth = 16 * a;
-          ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
-          ctx.strokeStyle = rgba('#ffe0fa', a);
-          ctx.lineWidth = 3.5 * a;
-          ctx.stroke();
-        }
-        const head = st.trail[st.trail.length - 1];
-        glow(ctx, head.x, head.y, 30, c, 0.9);
-        if (hand.pose === POSE.VICTORY && st.circle.progress > 0.15) {
-          ctx.strokeStyle = rgba(c, 0.9);
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(head.x, head.y, 40, -Math.PI / 2, -Math.PI / 2 + st.circle.progress * TAU);
-          ctx.stroke();
-        }
-      }
+      if (st.trail.length > 1) this.drawTrail(ctx, st, now);
     }
     ctx.restore();
+  }
+
+  drawTrail(ctx, st, now) {
+    const c = SPELL.rift.color;
+    for (let i = 1; i < st.trail.length; i++) {
+      const a0 = st.trail[i - 1], a1 = st.trail[i];
+      const a = 1 - (now - a1.t) / 0.9;
+      ctx.strokeStyle = rgba(c, a * 0.35);
+      ctx.lineWidth = 16 * a;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke();
+      ctx.strokeStyle = rgba('#ffe0fa', a);
+      ctx.lineWidth = 3.5 * a;
+      ctx.stroke();
+    }
+    const head = st.trail[st.trail.length - 1];
+    glow(ctx, head.x, head.y, 30, c, 0.9);
+    if (st.circle.progress > 0.15) {
+      ctx.strokeStyle = rgba(c, 0.9);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, 40, -Math.PI / 2, -Math.PI / 2 + st.circle.progress * TAU);
+      ctx.stroke();
+    }
   }
 }
 

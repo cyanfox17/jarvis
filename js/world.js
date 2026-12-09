@@ -201,24 +201,23 @@ export class World {
 
   // ----------------------------------------------------------- spells ---
 
-  pickTarget(x, y, dir) {
+  // The foe nearest the cursor, if it is close enough to be under the hand.
+  pickTarget(x, y, reach = 170) {
+    const u = this.unitScale();
     let best = null;
-    let bestScore = Infinity;
-    const diag = Math.hypot(this.W, this.H);
+    let bestD = Infinity;
     for (const e of this.enemies) {
       if (e.state !== 'approach' || e.life < 0.25) continue;
-      const dx = e.sx - x, dy = e.sy - y;
-      const d = Math.hypot(dx, dy) || 1;
-      let score = d / diag;
-      if (dir) score = Math.acos(clamp((dx * dir.x + dy * dir.y) / d, -1, 1)) * 1.2 + score * 0.5;
-      if (score < bestScore) { bestScore = score; best = e; }
+      const d = dist(e.sx, e.sy, x, y) - e.sr * 0.6;
+      if (d < reach * u && d < bestD) { bestD = d; best = e; }
     }
     return best;
   }
 
-  fireBolt(x, y, dir, target) {
+  // Bolts seek the foe under the cursor; with none, they fly on along the aim line.
+  fireBolt(x, y, aim, target) {
     const u = this.unitScale();
-    const d = dir || { x: 0, y: -1 };
+    const d = aim || { x: 0, y: -1 };
     this.shots.push({
       kind: 'bolt', x, y, x0: x, y0: y, target, t: 0, dur: 0.3, dmg: 13, color: SPELL.bolt.color,
       tx: x + d.x * this.W * 0.7, ty: y + d.y * this.W * 0.7, tz: 0.9, bend: rand(-60, 60) * u,
@@ -227,12 +226,15 @@ export class World {
     this.fx.burst(x, y, SPELL.bolt.color, { count: 4, speed: 120, size: 8, life: 0.2 });
   }
 
-  fireBurst(x, y, power) {
+  // power 0..1 comes from how long the fist was held. Lands on the foe under the cursor,
+  // or flies on along the aim line.
+  fireBurst(x, y, power, aim) {
     const u = this.unitScale();
-    const target = this.pickTarget(x, y, null);
+    const target = this.pickTarget(x, y);
+    const d = aim || { x: 0, y: -1 };
     this.shots.push({
       kind: 'fire', x, y, x0: x, y0: y, target, t: 0, dur: 0.42, power, color: SPELL.burst.color,
-      tx: x, ty: y - 180 * u, tz: 0.35, bend: rand(-40, 40) * u,
+      tx: x + d.x * 240 * u, ty: y + d.y * 240 * u, tz: 0.35, bend: rand(-40, 40) * u,
     });
     this.sound.play('burst', { power });
     this.fx.burst(x, y, SPELL.burst.color, { count: 18 + power * 20, speed: 320, size: 14, life: 0.4 });
@@ -259,10 +261,11 @@ export class World {
     this.sound.play('boom', { power: 0.6 + power * 0.4 });
   }
 
-  castStorm(x, y, target) {
+  // Lightning leaps from the cursor through up to four foes; with none, it strikes along the aim line.
+  castStorm(x, y, target, aim) {
     const u = this.unitScale();
     const hits = [];
-    let cur = target || this.pickTarget(x, y, null);
+    let cur = target || this.pickTarget(x, y);
     const reach = Math.min(this.W, this.H) * 0.5;
     while (cur && hits.length < 4) {
       hits.push(cur);
@@ -276,7 +279,10 @@ export class World {
     }
     const pts = [[x, y]];
     if (hits.length) hits.forEach((e) => pts.push([e.sx, e.sy]));
-    else pts.push([x + rand(-80, 80) * u, y - 320 * u]);
+    else {
+      const d = aim || { x: 0, y: -1 };
+      pts.push([x + d.x * 260 * u, y + d.y * 260 * u]);
+    }
     this.arcs.push({ pts, life: 0.35, max: 0.35, color: SPELL.storm.color });
     const dmg = [40, 32, 26, 20];
     hits.forEach((e, i) => {

@@ -1,7 +1,7 @@
 /*
   VOICE   Candle-lit grimoire meets arcade: dark, warm, a little theatrical.
-  IDEA    An illuminated spellbook laid over a scrying mirror (your camera).
-  PICTURE Your own hands, traced in light, casting into a void full of shadows.
+  IDEA    An illuminated spellbook laid over a scrying mirror (the cursor).
+  PICTURE Your hand, drawn in light at the cursor, casting into a void full of shadows.
   COLOUR  Void indigo ground, parchment ink, one gold for the book; each spell owns its colour.
   TYPE    Cinzel Decorative for the name, Cinzel for headings and buttons, Alegreya Sans to read.
 */
@@ -35,20 +35,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-#cam, #stage {
+#stage {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-#cam {
-  object-fit: cover;
-  filter: brightness(0.5) saturate(0.75) contrast(1.05);
-  visibility: hidden;
-}
-#cam.on { visibility: visible; }
-#cam.mirror { transform: scaleX(-1); }
 
 #ui { position: fixed; inset: 0; }
 
@@ -87,47 +80,12 @@ body {
   text-shadow: 0 2px 12px #000;
 }
 
-.boot, .title { text-align: center; display: grid; justify-items: center; gap: 10px; }
-.boot .btn.primary { margin-top: 22px; }
-.boot-status { min-height: 1.5em; color: var(--gold-hi); font-weight: 500; }
-.boot-status.error {
-  max-width: 46ch;
-  padding: 12px 16px;
-  border: 1px solid rgba(255, 77, 109, 0.5);
-  border-radius: var(--radius);
-  background: rgba(60, 8, 24, 0.7);
-  color: #ffd3dc;
-}
-.boot-status .spin {
-  display: inline-block;
-  width: 14px; height: 14px;
-  margin-right: 8px;
-  border: 2px solid var(--gold);
-  border-right-color: transparent;
-  border-radius: 50%;
-  vertical-align: -2px;
-  animation: spin 0.8s linear infinite;
-}
-.fine { margin-top: 16px; font-size: 14px; color: var(--muted); }
+.title { text-align: center; display: grid; justify-items: center; gap: 10px; }
 
 .menu { display: grid; gap: 12px; margin-top: 30px; width: min(320px, 80vw); }
 .menu.row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); width: 100%; }
 .hint { margin-top: 18px; color: var(--muted); font-size: 15px; max-width: 40ch; }
 .best { margin: 0; color: var(--gold); font-family: Cinzel, serif; font-size: 15px; }
-.cam-status {
-  position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(8, 5, 22, 0.7);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 14px;
-  white-space: nowrap;
-}
-.cam-status b { color: #7dffb3; font-weight: 500; }
 
 /* ------------------------------------------------------------ buttons */
 
@@ -144,7 +102,7 @@ body {
   cursor: pointer;
   transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s, background 0.2s;
 }
-.btn:hover, .btn.hot { border-color: var(--gold); box-shadow: 0 0 22px rgba(233, 196, 106, 0.35); transform: translateY(-1px); }
+.btn:hover { border-color: var(--gold); box-shadow: 0 0 22px rgba(233, 196, 106, 0.35); transform: translateY(-1px); }
 .btn:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 3px; }
 .btn.primary {
   background: linear-gradient(180deg, #f6d68a, #c99a3c);
@@ -152,7 +110,7 @@ body {
   color: #1c1204;
   box-shadow: 0 6px 30px rgba(233, 170, 70, 0.35);
 }
-.btn.primary:hover, .btn.primary.hot { box-shadow: 0 6px 40px rgba(255, 190, 90, 0.6); }
+.btn.primary:hover { box-shadow: 0 6px 40px rgba(255, 190, 90, 0.6); }
 .btn.ghost { background: transparent; }
 .btn.link {
   min-height: 44px;
@@ -166,16 +124,6 @@ body {
 .btn.link:hover { color: var(--ink); box-shadow: none; }
 .btn.icon { width: 48px; padding: 0; display: grid; place-items: center; }
 .btn.icon svg { width: 20px; height: 20px; fill: currentColor; }
-/* Dwell-to-press progress (hand cursor) */
-.btn::after {
-  content: '';
-  position: absolute;
-  left: 0; bottom: 0;
-  height: 4px;
-  width: calc(var(--dwell, 0) * 100%);
-  background: var(--gold-hi);
-  box-shadow: 0 0 10px var(--gold-hi);
-}
 
 /* ---------------------------------------------------------- spellbook */
 
@@ -294,7 +242,6 @@ legend { padding: 0 8px; font: 700 18px Cinzel, serif; color: var(--gold-hi); }
 .toggle input:checked + span::after { transform: translateX(20px); background: var(--gold-hi); }
 .range { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 12px; min-height: 44px; }
 input[type='range'] { width: 100%; accent-color: var(--gold); height: 28px; }
-.keys { margin: 0; color: var(--muted); line-height: 1.9; }
 
 /* ---------------------------------------------------------------- HUD */
 
@@ -324,28 +271,6 @@ input[type='range'] { width: 100%; accent-color: var(--gold); height: 28px; }
 .score-box span { font-size: 14px; color: var(--muted); }
 #combo { color: #ffb36b; font-weight: 700; min-height: 1.4em; }
 
-.hands-seen {
-  position: absolute;
-  left: 16px;
-  bottom: 112px;
-  display: grid;
-  gap: 8px;
-}
-.chip {
-  --c: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 14px 4px 6px;
-  border-radius: 999px;
-  background: rgba(8, 5, 22, 0.72);
-  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
-  color: var(--ink);
-  font-size: 15px;
-}
-.chip svg { width: 30px; height: 32px; }
-.chip b { color: var(--c); font-weight: 700; }
-.chip.warn { --c: #ffb36b; padding-left: 14px; }
 
 .spellbar {
   position: absolute;
@@ -466,24 +391,6 @@ input[type='range'] { width: 100%; accent-color: var(--gold); height: 28px; }
 #banner p { margin: 10px auto 0; max-width: 40ch; font-size: clamp(17px, 2.2vw, 22px); text-shadow: 0 2px 10px #000; }
 #banner.show { animation: banner 2.4s ease forwards; }
 
-#cursor {
-  position: absolute;
-  left: 0; top: 0;
-  width: 54px; height: 54px;
-  margin: -27px 0 0 -27px;
-  border-radius: 50%;
-  pointer-events: none;
-  border: 2px solid rgba(255, 225, 160, 0.8);
-  box-shadow: 0 0 16px rgba(233, 196, 106, 0.6);
-}
-#cursor i {
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  background: conic-gradient(var(--gold-hi) calc(var(--p, 0) * 1turn), transparent 0);
-  -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%);
-  mask: radial-gradient(circle, transparent 58%, #000 60%);
-}
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes castpop {
@@ -512,10 +419,9 @@ input[type='range'] { width: 100%; accent-color: var(--gold); height: 28px; }
   .slot { width: 52px; height: 62px; }
   .slot svg { height: 34px; }
   .slot .n { display: none; }
-  .hands-seen { bottom: 90px; }
   #practice {
     top: auto;
-    bottom: 92px;
+    bottom: calc(var(--bar-top) + 120px); /* sits above the finger panel */
     left: 10px; right: 10px;
     width: auto;
     transform: none;
@@ -525,10 +431,15 @@ input[type='range'] { width: 100%; accent-color: var(--gold); height: 28px; }
   #practice .p-glyph { height: 70px; grid-row: span 2; }
   #practice .p-how, #practice .p-live { grid-column: 1 / -1; }
   #practice .p-goal, #practice .p-actions { grid-column: 1 / -1; }
-  #hud[data-mode='practice'] .hands-seen { display: none; }
+  #hud[data-mode='practice'] .meters, #hud[data-mode='practice'] .score-box { display: none; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .bar { grid-template-columns: auto 1fr; }
   .bar .pill { display: none; }
+}
+
+@media (max-width: 400px) {
+  .spellbar { gap: 6px; }
+  .slot { width: 50px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

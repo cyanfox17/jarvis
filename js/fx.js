@@ -333,7 +333,7 @@ export class Effects {
 
 // --------------------------------------------------- astral background ---
 
-/** Night-sky backdrop used when the camera picture is switched off. */
+/** Night-sky backdrop behind the arena and the menus. */
 export class Astral {
   constructor() {
     this.stars = Array.from({ length: 220 }, () => ({ x: Math.random(), y: Math.random(), z: rand(0.2, 1), tw: rand(TAU) }));

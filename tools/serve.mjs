@@ -1,5 +1,5 @@
 // Tiny static file server for local play: `npm start`, then open http://localhost:5173
-// (browsers only allow the camera on https:// pages or on localhost).
+// (the game uses ES modules, which browsers only load over http(s), not from file://).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,68 +1,73 @@
-# Mudra: hand-sign sorcery
+# Mudra
 
-A webcam spell-casting game. Your camera watches your hands, works out which sign you're making, and casts the matching spell at the shadow creatures coming through the rift.
+A spell-casting game you play with your fingers. Each finger is a key on your keyboard. Hold a finger up to make a sign, and the spell that matches that pattern fires at the shadow creatures coming through the rift. The mouse is your wand: it sets the aim, and holding its left button arms Ember Burst.
 
-Everything runs in your browser. Hand tracking uses Google's MediaPipe Hand Landmarker, and no video leaves your computer.
+No camera and no install. The game is plain HTML, CSS and JavaScript, and its sound is synthesised in the browser, so there are no audio files.
 
 ## Play it
 
-You need [Node.js](https://nodejs.org) 18 or newer. Nothing else gets installed.
+You need [Node.js](https://nodejs.org) 18 or newer, only to run the small local server.
 
 ```bash
 npm start
 ```
 
-Then open **http://localhost:5173** in Chrome, Edge, Firefox or Safari, press **Open the camera**, and allow camera access.
+Then open **http://localhost:5173** in Chrome, Edge, Firefox or Safari. The game uses ES modules, which browsers won't load from `file://`, so open it through the server rather than double-clicking `index.html`.
 
-Browsers only let a page use the camera on `https://` sites or on `localhost`, which is why opening `index.html` straight from disk doesn't work. Any static host with https also works, for example GitHub Pages pointed at this branch.
+## Finger keys
 
-No webcam? Choose **Play with mouse and keys** on the first screen.
+Rest your left hand on the home row. The default keys are:
 
-## The six basic spells
+| Finger | Default key |
+| --- | --- |
+| Thumb | Space |
+| Index | F |
+| Middle | D |
+| Ring | S |
+| Pinky | A |
 
-| Spell | Sign | What it does | Key |
+- **Hold mode** (the default): a finger is up while its key is held.
+- **Toggle mode**: each press raises or lowers that finger, and it stays put.
+
+Change the keys or the mode in **Settings**. Click a finger, then press the key you want for it. Two fingers can't share a key, so the keys swap. Your choices are saved in this browser.
+
+The mouse moves the cursor, which is both your aim point and the position of your palm. Escape or P pauses the trial.
+
+## The six signs
+
+| Spell | Sign (default keys) | What it does | Mana |
 | --- | --- | --- | --- |
-| **Arcane Bolt** | Point one finger | Seeking bolts fly from your fingertip while you hold the sign | `1` (or hold the mouse button) |
-| **Ember Burst** | Make a fist, then open it | Holding the fist charges a fireball; opening your hand throws it at the foe nearest your hand | `2`, then let go |
-| **Rune Shield** | Open palm | A ward forms on your palm. Blocked hexes bounce back at whoever cast them | `3` |
-| **Storm Chain** | Index and pinky up | Lightning jumps from your hand through up to four foes | `4` |
-| **Rift Portal** | Two fingers up, then draw a circle in the air | A portal opens where you drew it and swallows every foe inside | Hold `5` and circle the mouse |
-| **Chrono Stasis** | Thumbs up (hold it for half a second) | Slows every foe and hex for six seconds | `6` |
+| **Arcane Bolt** | Index up (F) | Seeking bolts fly at the foe under the cursor, or along the aim line if there is none | 4 a bolt |
+| **Ember Burst** | Fist (all five fingers down), with the left mouse button held before you close your hand | Hold the fist, then open all five fingers quickly. The fireball lands on the foe under the cursor. The longer the fist, up to about a second and a quarter, the bigger the blast. A quick fist does nothing | 20 |
+| **Rune Shield** | All five up (Space F D S A) | A ward forms at the cursor. Move it into the path of hexes and charging foes to bounce them back | 7 a second |
+| **Storm Chain** | Index and pinky up (F + A) | Lightning leaps from the cursor to the foe under it, then on through up to three more | 24 |
+| **Rift Portal** | Index and middle up (F + D), then trace a circle with the mouse | A portal opens inside the circle and swallows every foe that drifts in. Recharges for 7 seconds | 40 |
+| **Chrono Stasis** | Thumb only (Space), held for half a second | Slows every foe and hex for six seconds. Recharges for 20 seconds | 50 |
 
-Each spell costs mana, which refills over time. The big spells also take a few seconds to recharge. The bar at the bottom of the screen lights up the spell your hand is making and shows each recharge.
+Your mana refills over time. The finger panel at the bottom right shows which fingers are up and names the sign you are making. The spell bar above it lights up the spell your hand is making and shows each recharge.
 
 ## Modes
 
-- **Begin the trial**: survive waves of void wisps, wraiths and hex-throwing hexers. Every fifth wave brings a Colossus. Kills in quick succession build a score combo.
-- **Spellbook**: every sign with a drawing of the hand shape. **Practise** opens a training ground with targets, live feedback on what the camera sees, and unlimited mana. Cast a spell three times to master it.
-- **Settings**: difficulty (Apprentice, Adept, Archmage), camera picture on or off, hand tracing lines, mirror view, volume and music.
+- **Begin the trial**: survive waves of void wisps, wraiths and hexers. Every fifth wave brings a Colossus. Kills in quick succession build a combo.
+- **Spellbook**: every sign with its finger pattern. **Practise** opens a training ground with unlimited mana and live feedback on the sign you're making. Cast a spell three times to master it.
+- **Settings**: difficulty (Apprentice, Adept, Archmage), finger keys, hold or toggle mode, volume and music.
 
-Menus also work hands-free: point at a button and hold still for a second to press it.
-
-## Tips for good tracking
-
-- Sit about an arm's length from the camera with your hands at chest height.
-- Light your hands from the front. A bright window behind you makes them hard to see.
-- Make each sign clearly and hold it for a moment. The coloured lines drawn on your hand show what the camera currently reads.
-- If tracking is slow, the game switches from GPU to CPU automatically when that's faster. Add `?cpu` to the address to force CPU tracking.
-
-## How it works
-
-| File | Role |
-| --- | --- |
-| `js/gestures.js` | Turns the 21 hand landmarks into a sign (open, fist, point, two fingers, horns, thumbs up), steadies it over a few frames, and detects circles traced in the air |
-| `js/tracker.js` | Camera access, MediaPipe setup (GPU with CPU fallback), and tracking each hand across frames with jitter smoothing |
-| `js/spells.js` | The spellbook and the caster that turns held signs into spells |
-| `js/world.js` | Foes, waves, projectiles, collisions, score and the practice ground |
-| `js/fx.js`, `js/audio.js` | Particles, procedural magic circles and lightning; all sound is synthesised with Web Audio, with no audio files |
-| `js/ui.js`, `js/glyphs.js` | Menus, HUD, practice guide and the hand-sign drawings |
-
-Sign recognition compares how far each fingertip reaches from the wrist with how far its knuckle sits, using MediaPipe's 3D "world" landmarks. That makes it work whichever way your hand is turned. The thresholds were tuned on real photos of hands.
-
-Run the tests with:
+## Tests
 
 ```bash
 npm test
 ```
 
-They check the classifier against landmarks MediaPipe produced from real photos of a fist, open hands, pointing, a peace sign and a thumbs-up, as well as the pose smoothing and circle detection.
+Runs the unit tests in `tests/`, which cover the sign recognition, circle detection, finger key bindings and hand drawing.
+
+## How it works
+
+| File | Role |
+| --- | --- |
+| `js/controls.js` | Finger keys: the default bindings, hold and toggle modes, swapping keys, and the five-finger state |
+| `js/gestures.js` | Maps a finger pattern to a sign (`poseFor`), and detects a circle traced in the air (`fitCircle`, `CircleDetector`) |
+| `js/hand.js` | Draws your hand from the five-finger state, with the palm at the cursor and the aim line running from the bottom centre through it |
+| `js/spells.js` | The spellbook and the caster that turns held signs into spells, including Ember Burst charging and the rift trace |
+| `js/world.js` | Foes, waves, projectiles, targeting, score and the practice ground |
+| `js/ui.js`, `js/main.js` | Screens, HUD, settings, keyboard and mouse input, and the game loop |
+| `js/fx.js`, `js/glyphs.js`, `js/audio.js`, `js/util.js` | Effects and sigils, spell and hand drawings, Web Audio sound, and small helpers |

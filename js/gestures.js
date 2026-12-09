@@ -1,133 +1,81 @@
-// Hand-sign recognition. Pure functions and small state machines over the
-// 21 MediaPipe hand landmarks; no DOM, so tests run them under Node.
-//
-// Landmark ids: 0 wrist · thumb 1-4 · index 5-8 · middle 9-12 · ring 13-16 · pinky 17-20
-// (each finger: knuckle/MCP, PIP, DIP, tip).
+// Sign logic for the finger-key hand. A hand is five fingers, each up or down,
+// stored as a 5-bit mask. A sign is an exact finger pattern. CircleDetector
+// spots circles drawn with the mouse. No DOM here, so the tests run in Node.
 
-import { smoothstep, wrapAngle, TAU } from './util.js';
+import { TAU, wrapAngle } from './util.js';
 
 export const POSE = {
-  NONE: 'none',
-  OPEN: 'open',       // all four fingers up
-  FIST: 'fist',       // all curled
+  NONE: 'none',       // a finger pattern that is not a sign
+  OPEN: 'open',       // all five fingers up
+  FIST: 'fist',       // all fingers down
   POINT: 'point',     // index only
   VICTORY: 'victory', // index + middle
   HORNS: 'horns',     // index + pinky
-  THUMB: 'thumb',     // thumbs up
+  THUMB: 'thumb',     // thumb only
 };
 
-const FINGERS = { index: [5, 8], middle: [9, 12], ring: [13, 16], pinky: [17, 20] };
+// Bit per finger, in the order the hand is drawn.
+export const FINGER_ORDER = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+export const FINGER_BITS = { thumb: 1, index: 2, middle: 4, ring: 8, pinky: 16 };
 
-const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
+export const SIGN_MASKS = {
+  [POSE.OPEN]: 31,
+  [POSE.FIST]: 0,
+  [POSE.POINT]: FINGER_BITS.index,
+  [POSE.VICTORY]: FINGER_BITS.index | FINGER_BITS.middle,
+  [POSE.HORNS]: FINGER_BITS.index | FINGER_BITS.pinky,
+  [POSE.THUMB]: FINGER_BITS.thumb,
+};
+
+/** The sign a finger pattern makes, or POSE.NONE for any other pattern. */
+export function poseFor(mask) {
+  for (const [pose, m] of Object.entries(SIGN_MASKS)) if (m === mask) return pose;
+  return POSE.NONE;
+}
 
 /**
- * Per-finger extension scores in 0..1, measured on the metric 3D "world"
- * landmarks so they do not depend on how the hand is turned.
- *
- * A finger's reach is (wrist→tip) / (wrist→knuckle). On real hands a straight
- * finger measures 1.55–2.35 and a curled one 0.7–1.1, so the 1.15–1.45 band
- * leaves a wide margin for half-bent fingers to read as "unsure".
- *
- * @param world  21 points in metres (HandLandmarkerResult.worldLandmarks[i])
- * @param image  21 normalised image points (HandLandmarkerResult.landmarks[i]), optional
- * @param aspect image width / height, so image directions are measured in pixels
+ * Least-squares circle through the points pts[from..to). Returns null when the
+ * points are (nearly) on a line.
  */
-export function handFeatures(world, image, aspect = 1) {
-  const ext = {};
-  for (const [name, [mcp, tip]] of Object.entries(FINGERS)) {
-    const reach = d3(world[0], world[tip]) / (d3(world[0], world[mcp]) || 1e-6);
-    ext[name] = smoothstep(1.15, 1.45, reach);
+export function fitCircle(pts, from, to) {
+  let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sz = 0, sxz = 0, syz = 0;
+  const m = to - from;
+  for (let k = from; k < to; k++) {
+    const x = pts[k].x, y = pts[k].y, z = x * x + y * y;
+    sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+    sz += z; sxz += x * z; syz += y * z;
   }
-  // Thumb: a tucked thumb rests on the middle finger (≈0.2–0.6 palm lengths
-  // from its PIP joint); a thumb held out is a full palm length away.
-  const palm = d3(world[0], world[9]) || 1e-6;
-  const thumbExt = smoothstep(0.62, 0.85, d3(world[4], world[10]) / palm);
-  // How upright the thumb is on screen: 1 = straight up, 0 = sideways.
-  let thumbUp = 0;
-  if (image) {
-    const vx = (image[4].x - image[2].x) * aspect;
-    const vy = image[4].y - image[2].y;
-    thumbUp = -vy / (Math.hypot(vx, vy) || 1e-6);
-  }
-  return { ext, thumbExt, thumbUp };
-}
-
-const ON = 0.62;
-const OFF = 0.38;
-
-/** Classify one frame. Returns { pose, confidence } with confidence in 0..1. */
-export function classify(features) {
-  const { ext, thumbExt, thumbUp } = features;
-  const order = ['index', 'middle', 'ring', 'pinky'];
-  let key = '';
-  let confidence = 1;
-  for (const f of order) {
-    const v = ext[f];
-    if (v >= ON) key += '1';
-    else if (v <= OFF) key += '0';
-    else return { pose: POSE.NONE, confidence: 0 };
-    confidence = Math.min(confidence, Math.abs(v - 0.5) * 2);
-  }
-  switch (key) {
-    case '1111': return { pose: POSE.OPEN, confidence };
-    case '1000': return { pose: POSE.POINT, confidence };
-    case '1100': return { pose: POSE.VICTORY, confidence };
-    case '1001': return { pose: POSE.HORNS, confidence };
-    case '0000':
-      if (thumbExt >= 0.6 && thumbUp >= 0.55) {
-        return { pose: POSE.THUMB, confidence: Math.min(confidence, thumbExt, thumbUp) };
-      }
-      return { pose: POSE.FIST, confidence };
-    default: return { pose: POSE.NONE, confidence: 0 };
-  }
+  // Solve [sxx sxy sx; sxy syy sy; sx sy m] · [D E F] = -[sxz syz sz] for x²+y²+Dx+Ey+F = 0.
+  const M = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, m]];
+  const b = [-sxz, -syz, -sz];
+  const det3 = (A) => A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1])
+    - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0])
+    + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
+  const d = det3(M);
+  if (Math.abs(d) < 1e-9) return null;
+  const solve = (col) => det3(M.map((row, r) => row.map((v, c) => (c === col ? b[r] : v)))) / d;
+  const D = solve(0), E = solve(1), F = solve(2);
+  const cx = -D / 2, cy = -E / 2;
+  const r2 = cx * cx + cy * cy - F;
+  if (!(r2 > 0)) return null;
+  return { cx, cy, r: Math.sqrt(r2) };
 }
 
 /**
- * Turns noisy per-frame guesses into a steady pose: a new pose only takes over
- * once it fills most of a short sliding window (~3 frames at 30 fps).
- */
-export class PoseStabilizer {
-  constructor(windowMs = 170, share = 0.6) {
-    this.windowMs = windowMs;
-    this.share = share;
-    this.history = [];
-    this.pose = POSE.NONE;
-    this.since = 0;
-  }
-  /** Feed one frame; returns true when the steady pose changed. */
-  push(pose, t) {
-    const h = this.history;
-    h.push({ pose, t });
-    while (h.length && t - h[0].t > this.windowMs) h.shift();
-    const counts = new Map();
-    for (const e of h) counts.set(e.pose, (counts.get(e.pose) || 0) + 1);
-    let best = this.pose;
-    let bestCount = 0;
-    for (const [p, c] of counts) if (c > bestCount) { best = p; bestCount = c; }
-    if (best !== this.pose && h.length >= 2 && bestCount / h.length >= this.share) {
-      this.pose = best;
-      this.since = t;
-      return true;
-    }
-    return false;
-  }
-  reset(t = 0) { this.history.length = 0; this.pose = POSE.NONE; this.since = t; }
-}
-
-/**
- * Spots a circle traced in the air. Feed it the fingertip in screen pixels;
- * it looks back over the last couple of seconds for a stretch of path that
- * winds most of the way round one centre at an even distance.
+ * Spots a circle traced with the mouse. Feed it cursor positions with times in
+ * ms. It looks back over the last couple of seconds for a stretch of path that
+ * fits one circle, at a steady distance, and winds most of the way round it.
  */
 export class CircleDetector {
-  constructor({ windowMs = 2200, minRadius = 40, maxSpread = 0.3, minSweep = 0.86 * TAU, minPoints = 10 } = {}) {
-    Object.assign(this, { windowMs, minRadius, maxSpread, minSweep, minPoints });
+  constructor({ windowMs = 2200, minRadius = 40, maxRadius = 600, maxSpread = 0.3, minSweep = 0.86 * TAU, minPoints = 10 } = {}) {
+    Object.assign(this, { windowMs, minRadius, maxRadius, maxSpread, minSweep, minPoints });
     this.points = [];
+    this._progress = 0;
   }
-  reset() { this.points.length = 0; }
+  reset() { this.points.length = 0; this._progress = 0; }
 
   /** Progress of the loop being drawn, 0..1 (for on-screen feedback). */
-  get progress() { return this._progress || 0; }
+  get progress() { return this._progress; }
 
   add(x, y, t) {
     const pts = this.points;
@@ -141,28 +89,23 @@ export class CircleDetector {
 
     // Try the longest stretch first so a full loop wins over a partial one.
     for (let i = 0; i <= n - this.minPoints; i++) {
-      let cx = 0, cy = 0;
-      for (let k = i; k < n; k++) { cx += pts[k].x; cy += pts[k].y; }
-      const m = n - i;
-      cx /= m; cy /= m;
-      let sum = 0, sq = 0, sweep = 0, prev = null;
+      const fit = fitCircle(pts, i, n);
+      if (!fit || fit.r < this.minRadius || fit.r > this.maxRadius) continue;
+      let sq = 0, sweep = 0, prev = null;
       for (let k = i; k < n; k++) {
-        const dx = pts[k].x - cx, dy = pts[k].y - cy;
-        const r = Math.hypot(dx, dy);
-        sum += r; sq += r * r;
+        const dx = pts[k].x - fit.cx, dy = pts[k].y - fit.cy;
+        const off = Math.hypot(dx, dy) - fit.r;
+        sq += off * off;
         const a = Math.atan2(dy, dx);
         if (prev !== null) sweep += wrapAngle(a - prev);
         prev = a;
       }
-      const mean = sum / m;
-      if (mean < this.minRadius) continue;
-      const spread = Math.sqrt(Math.max(0, sq / m - mean * mean)) / mean;
-      if (spread > this.maxSpread) continue;
+      if (Math.sqrt(sq / (n - i)) / fit.r > this.maxSpread) continue;
       const turned = Math.abs(sweep);
       this._progress = Math.max(this._progress, Math.min(1, turned / this.minSweep));
       if (turned >= this.minSweep) {
         this.reset();
-        return { x: cx, y: cy, r: mean };
+        return { x: fit.cx, y: fit.cy, r: fit.r };
       }
     }
     return null;
