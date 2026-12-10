@@ -28,6 +28,7 @@
           <button class="btn" type="button" data-go="book">Spellbook</button>
           <button class="btn" type="button" data-go="settings">Settings</button>
         </nav>
+        <p class="hint" id="nogl">This page needs WebGL 2 to draw the 3D arena, and it is turned off here, so the trial cannot start. Try a current browser with hardware acceleration turned on.</p>
         <p class="hint" id="title-hint"></p>
         <p class="best" id="title-best"></p>
       </div>
@@ -180,6 +181,7 @@
     <div id="banner" aria-live="polite"><h2 id="banner-title"></h2><p id="banner-sub"></p></div>
   </main>
 
+  <script type="module" src="js/webgl-check.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

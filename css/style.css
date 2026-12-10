@@ -85,6 +85,9 @@ body {
 .menu { display: grid; gap: 12px; margin-top: 30px; width: min(320px, 80vw); }
 .menu.row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); width: 100%; }
 .hint { margin-top: 18px; color: var(--muted); font-size: 15px; max-width: 40ch; }
+#nogl { display: none; }
+html[data-webgl="off"] #nogl { display: block; }
+html[data-webgl="off"] .menu .btn { opacity: 0.45; pointer-events: none; }
 .best { margin: 0; color: var(--gold); font-family: Cinzel, serif; font-size: 15px; }
 
 /* ------------------------------------------------------------ buttons */

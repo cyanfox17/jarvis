@@ -72,6 +72,7 @@ Every foe, spell and the hand has a place on the screen and a depth. `js/scene.j
 | `js/spells.js` | The spellbook and the caster that turns held signs into spells, including Ember Burst charging and the rift trace |
 | `js/world.js` | Foes, waves, projectiles, targeting, score and the practice ground |
 | `js/ui.js`, `js/main.js` | Screens, HUD, settings, keyboard and mouse input, and the game loop |
+| `js/webgl-check.js` | Checks for WebGL 2 before the game starts, and says so on the title screen when it is missing |
 | `js/scene.js` | The 3D arena, drawn with Three.js: the foes, spells, hand, floor and starfield |
 | `js/overlay.js` | The 2D layer on top: the title sigil, the stasis tint, health bars, warning rings, the damage vignette, floating numbers and screen flashes |
 | `js/fx.js` | Glow sprites, magic circles, lightning paths, and the particle and text effects |
