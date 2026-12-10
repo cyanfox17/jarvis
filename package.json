@@ -1,7 +1,7 @@
 {
   "name": "mudra",
   "version": "1.0.0",
-  "description": "Hand-sign sorcery: cast spells with your fingers on the keyboard and a mouse.",
+  "description": "3D hand-sign sorcery: cast spells with your fingers on the keyboard and a mouse.",
   "private": true,
   "type": "module",
   "scripts": {

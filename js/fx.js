@@ -1,7 +1,7 @@
 // Visual effects: glow sprites, particles, procedural sigils, lightning,
-// floating text, screen shake and flashes. Everything is drawn on one 2D canvas.
+// floating text, screen shake and flashes. The 3D scene and the overlay draw them.
 
-import { TAU, rand, seeded, clamp } from './util.js';
+import { TAU, rand, seeded } from './util.js';
 
 export function rgba(hex, a = 1) {
   const n = parseInt(hex.slice(1), 16);
@@ -193,15 +193,6 @@ export function boltPath(x1, y1, x2, y2, jag = 0.22, depth = 5) {
   return pts;
 }
 
-export function strokePath(ctx, pts, color, width, alpha = 1) {
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.globalAlpha = alpha * 0.18; ctx.strokeStyle = color; ctx.lineWidth = width * 5; ctx.stroke();
-  ctx.globalAlpha = alpha * 0.5; ctx.lineWidth = width * 2; ctx.stroke();
-  ctx.globalAlpha = alpha; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, width * 0.7); ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-
 // -------------------------------------------------------------- effects ---
 
 export class Effects {
@@ -271,94 +262,4 @@ export class Effects {
     this.shakeX = rand(-1, 1) * this.shakeAmt;
     this.shakeY = rand(-1, 1) * this.shakeAmt;
   }
-
-  drawUnder(ctx) {
-    for (const p of this.parts) {
-      if (p.kind !== 'smoke') continue;
-      const a = clamp(p.life / p.max, 0, 1);
-      ctx.globalAlpha = a * 0.55;
-      ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  drawOver(ctx) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const p of this.parts) {
-      const a = clamp(p.life / p.max, 0, 1);
-      if (p.kind === 'glow') glow(ctx, p.x, p.y, p.size * (0.4 + a * 0.6), p.color, a);
-      else if (p.kind === 'spark') {
-        ctx.globalAlpha = a;
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.size;
-        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05); ctx.stroke();
-      } else if (p.kind === 'ring') {
-        const t = 1 - a;
-        ctx.globalAlpha = a;
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.width * a + 0.5;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.3 + t * 0.9), 0, TAU); ctx.stroke();
-      }
-    }
-    ctx.globalAlpha = 1;
-    ctx.restore();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const t of this.texts) {
-      const a = clamp(t.life / t.max * 1.6, 0, 1);
-      const s = t.size * (1 + (1 - t.life) * 0.15);
-      ctx.font = `700 ${s}px Cinzel, Georgia, serif`;
-      ctx.globalAlpha = a;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(10,4,24,0.8)';
-      ctx.strokeText(t.str, t.x, t.y);
-      ctx.fillStyle = t.color;
-      ctx.fillText(t.str, t.x, t.y);
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  drawFlashes(ctx, w, h) {
-    for (const f of this.flashes) {
-      ctx.globalAlpha = f.alpha * (f.life / f.max);
-      ctx.fillStyle = f.color;
-      ctx.fillRect(0, 0, w, h);
-    }
-    ctx.globalAlpha = 1;
-  }
 }
-
-// --------------------------------------------------- astral background ---
-
-/** Night-sky backdrop behind the arena and the menus. */
-export class Astral {
-  constructor() {
-    this.stars = Array.from({ length: 220 }, () => ({ x: Math.random(), y: Math.random(), z: rand(0.2, 1), tw: rand(TAU) }));
-  }
-  draw(ctx, w, h, t) {
-    const g = ctx.createRadialGradient(w * 0.5, h * 0.55, 0, w * 0.5, h * 0.55, Math.max(w, h) * 0.75);
-    g.addColorStop(0, '#1d1240');
-    g.addColorStop(0.55, '#0c0820');
-    g.addColorStop(1, '#04030b');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    glow(ctx, w * (0.3 + Math.sin(t * 0.05) * 0.05), h * 0.35, Math.max(w, h) * 0.45, '#3b1d7a', 0.35);
-    glow(ctx, w * (0.72 + Math.cos(t * 0.04) * 0.05), h * 0.7, Math.max(w, h) * 0.4, '#0f4a6e', 0.3);
-    for (const s of this.stars) {
-      const x = ((s.x + t * 0.004 * s.z) % 1) * w;
-      const y = s.y * h;
-      const a = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.3 + s.tw));
-      ctx.globalAlpha = a * s.z;
-      ctx.fillStyle = '#dfe6ff';
-      ctx.fillRect(x, y, s.z * 1.8, s.z * 1.8);
-    }
-    ctx.restore();
-    ctx.globalAlpha = 1;
-  }
-}
-

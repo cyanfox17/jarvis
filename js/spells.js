@@ -2,7 +2,6 @@
 
 import { POSE, CircleDetector } from './gestures.js';
 import { clamp, TAU, rand } from './util.js';
-import { glow, drawSigil, sigil, boltPath, strokePath, rgba } from './fx.js';
 
 const list = (k) => ['thumb', 'index', 'middle', 'ring', 'pinky'].map((f) => k[f]).join(' ');
 
@@ -51,7 +50,7 @@ export const POSE_INFO = {
   [POSE.NONE]: { label: 'No sign', color: '#c9d2ff' },
 };
 
-const SHIELD_DELAY = 0.22;
+export const SHIELD_DELAY = 0.22;
 const THUMB_HOLD = 0.5;
 const CLENCH_MIN = 0.35;   // a fist shorter than this does not burst
 const CLENCH_MAX = 1.25;   // a fist this long gives full power
@@ -253,101 +252,4 @@ export class Caster {
     this.world.fireBurst(p.x, p.y, power, hand.aim);
     this.world.announce('burst');
   }
-
-  /** Effects that stay with the hand: charge glows, lightning, the rift trail, the reticle. */
-  draw(ctx, hands, now) {
-    if (!this.enabled) return;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const hand of hands) {
-      const st = this.state.get(hand.id);
-      if (!st) continue;
-      const p = hand.palm;
-      switch (hand.pose) {
-        case POSE.POINT: {
-          const tip = hand.tips.index;
-          glow(ctx, tip.x, tip.y, 26 + Math.sin(now * 30) * 4, SPELL.bolt.color, 0.9);
-          if (st.target) drawReticle(ctx, st.target.sx, st.target.sy, st.target.sr * 1.35, SPELL.bolt.color, now);
-          break;
-        }
-        case POSE.FIST: {
-          const r = 18 + st.charge * 46;
-          glow(ctx, p.x, p.y, r * 2.2, SPELL.burst.color, 0.55 + st.charge * 0.4);
-          glow(ctx, p.x, p.y, r, '#ffe2a8', 0.9);
-          if (st.charge >= 1) {
-            ctx.strokeStyle = rgba(SPELL.burst.color, 0.6 + Math.sin(now * 14) * 0.3);
-            ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, TAU); ctx.stroke();
-          }
-          break;
-        }
-        case POSE.HORNS: {
-          const a = hand.tips.index, b = hand.tips.pinky;
-          if (Math.random() < 0.6) strokePath(ctx, boltPath(a.x, a.y, b.x, b.y, 0.35, 3), SPELL.storm.color, 1.6, 0.8);
-          glow(ctx, a.x, a.y, 20, SPELL.storm.color, 0.8);
-          glow(ctx, b.x, b.y, 20, SPELL.storm.color, 0.8);
-          if (st.target) drawReticle(ctx, st.target.sx, st.target.sy, st.target.sr * 1.35, SPELL.storm.color, now);
-          break;
-        }
-        case POSE.THUMB: {
-          if (st.thumbUsed) break;
-          const c = SPELL.stasis.color;
-          ctx.strokeStyle = rgba(c, 0.25);
-          ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.arc(p.x, p.y, hand.size * 0.9, 0, TAU); ctx.stroke();
-          ctx.strokeStyle = c;
-          ctx.beginPath(); ctx.arc(p.x, p.y, hand.size * 0.9, -Math.PI / 2, -Math.PI / 2 + st.charge * TAU); ctx.stroke();
-          break;
-        }
-        case POSE.OPEN: {
-          const t = now - st.since;
-          if (t < SHIELD_DELAY) drawSigil(ctx, sigil(SPELL.shield.color, 'ward', 256), p.x, p.y, Math.min(hand.size * 1.3, 190) * (t / SHIELD_DELAY), now, 0.4);
-          break;
-        }
-        default:
-          break;
-      }
-      if (st.trail.length > 1) this.drawTrail(ctx, st, now);
-    }
-    ctx.restore();
-  }
-
-  drawTrail(ctx, st, now) {
-    const c = SPELL.rift.color;
-    for (let i = 1; i < st.trail.length; i++) {
-      const a0 = st.trail[i - 1], a1 = st.trail[i];
-      const a = 1 - (now - a1.t) / 0.9;
-      ctx.strokeStyle = rgba(c, a * 0.35);
-      ctx.lineWidth = 16 * a;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke();
-      ctx.strokeStyle = rgba('#ffe0fa', a);
-      ctx.lineWidth = 3.5 * a;
-      ctx.stroke();
-    }
-    const head = st.trail[st.trail.length - 1];
-    glow(ctx, head.x, head.y, 30, c, 0.9);
-    if (st.circle.progress > 0.15) {
-      ctx.strokeStyle = rgba(c, 0.9);
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(head.x, head.y, 40, -Math.PI / 2, -Math.PI / 2 + st.circle.progress * TAU);
-      ctx.stroke();
-    }
-  }
-}
-
-function drawReticle(ctx, x, y, r, color, now) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(now * 2);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2.5;
-  for (let i = 0; i < 4; i++) {
-    ctx.rotate(Math.PI / 2);
-    ctx.beginPath();
-    ctx.arc(0, 0, r, -0.45, 0.45);
-    ctx.stroke();
-  }
-  ctx.restore();
 }

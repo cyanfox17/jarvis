@@ -3,15 +3,18 @@
 
 import { load, save } from './util.js';
 import { FingerInput, DEFAULT_KEYS, fingerLabels } from './controls.js';
-import { makeHand, drawHand } from './hand.js';
-import { Caster, SPELLS, SPELL, POSE_INFO } from './spells.js';
+import { makeHand } from './hand.js';
+import { Caster, SPELLS, SPELL } from './spells.js';
 import { World } from './world.js';
-import { Effects, Astral, sigil, drawSigil, glow } from './fx.js';
+import { Effects } from './fx.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
+import { Scene3D } from './scene.js';
+import { Overlay } from './overlay.js';
 
 const canvas = document.querySelector('#stage');
-const ctx = canvas.getContext('2d');
+const scene3d = new Scene3D(canvas);
+const overlay = new Overlay(document.querySelector('#overlay'));
 
 const settings = load('mudra.settings', {
   volume: 80, music: true, difficulty: 'adept', mode: 'hold', keys: DEFAULT_KEYS,
@@ -21,7 +24,6 @@ const mastery = load('mudra.mastery', {});
 
 const fx = new Effects();
 const sound = new Sound();
-const astral = new Astral();
 const world = new World(fx, sound);
 const caster = new Caster(world, sound, fx);
 const input = new FingerInput({ keys: settings.keys, mode: settings.mode });
@@ -215,36 +217,17 @@ function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth;
   H = window.innerHeight;
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
+  scene3d.resize(W, H, dpr);
+  overlay.resize(W, H, dpr);
   world.resize(W, H);
 }
 window.addEventListener('resize', resize);
 resize();
 
 function render(now, hand) {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  astral.draw(ctx, W, H, now);
-
-  ctx.save();
-  ctx.translate(fx.shakeX, fx.shakeY);
-  if (screen === 'title') {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const r = Math.min(W, H) * 0.42;
-    glow(ctx, W / 2, H * 0.42, r * 1.3, '#8a5a12', 0.35);
-    drawSigil(ctx, sigil('#e9c46a', 'seal', 640, 2), W / 2, H * 0.42, r, now * 0.08, 0.42);
-    ctx.restore();
-  }
-  if (world.mode !== 'menu') world.draw(ctx, now);
-  if (hand) {
-    caster.draw(ctx, [hand], now);
-    drawHand(ctx, hand, POSE_INFO[hand.pose].color);
-  }
-  fx.drawOver(ctx);
-  ctx.restore();
-  fx.drawFlashes(ctx, W, H);
+  const live = world.mode !== 'menu' ? world : null;
+  scene3d.render({ now, fx, world: live, caster, hand });
+  overlay.draw({ now, screen, world: live, fx });
 }
 
 // -------------------------------------------------------------------- frame ---

@@ -1,8 +1,8 @@
 # Mudra
 
-A spell-casting game you play with your fingers. Each finger is a key on your keyboard. Hold a finger up to make a sign, and the spell that matches that pattern fires at the shadow creatures coming through the rift. The mouse is your wand: it sets the aim, and holding its left button arms Ember Burst.
+A 3D spell-casting game you play with your fingers. Each finger is a key on your keyboard. Hold a finger up to make a sign, and the spell that matches that pattern fires at the shadow creatures coming through the rift. The mouse is your wand: it sets the aim, and holding its left button arms Ember Burst.
 
-No camera and no install. The game is plain HTML, CSS and JavaScript, and its sound is synthesised in the browser, so there are no audio files.
+No webcam and no install. The arena is a real 3D scene, drawn with WebGL and Three.js. Three.js is vendored in `vendor/three/`, so nothing needs installing. The rest is plain HTML, CSS and JavaScript, and the sound is synthesised in the browser, so there are no audio files.
 
 ## Play it
 
@@ -12,7 +12,7 @@ You need [Node.js](https://nodejs.org) 18 or newer, only to run the small local 
 npm start
 ```
 
-Then open **http://localhost:5173** in Chrome, Edge, Firefox or Safari. The game uses ES modules, which browsers won't load from `file://`, so open it through the server rather than double-clicking `index.html`.
+Then open **http://localhost:5173** in Chrome, Edge, Firefox or Safari. The game uses ES modules, which browsers won't load from `file://`, so open it through the server rather than double-clicking `index.html`. The 3D scene needs WebGL 2, which current versions of those browsers all have.
 
 ## Finger keys
 
@@ -58,16 +58,22 @@ Your mana refills over time. The finger panel at the bottom right shows which fi
 npm test
 ```
 
-Runs the unit tests in `tests/`, which cover the sign recognition, circle detection, finger key bindings and hand drawing.
+Runs the unit tests in `tests/`, which cover the sign recognition, circle detection, finger key bindings and hand geometry.
 
 ## How it works
+
+Every foe, spell and the hand has a place on the screen and a depth. `js/scene.js` puts each one in front of a 60° camera at the spot where it lands on that same pixel, so the 3D view matches the game's aim and hit tests exactly. Foes are lit models that come toward you as they close in. Spells, the hand and the particles are glowing sprites, ribbons and points.
 
 | File | Role |
 | --- | --- |
 | `js/controls.js` | Finger keys: the default bindings, hold and toggle modes, swapping keys, and the five-finger state |
 | `js/gestures.js` | Maps a finger pattern to a sign (`poseFor`), and detects a circle traced in the air (`fitCircle`, `CircleDetector`) |
-| `js/hand.js` | Draws your hand from the five-finger state, with the palm at the cursor and the aim line running from the bottom centre through it |
+| `js/hand.js` | Works out your hand for each frame from the five-finger state: the palm at the cursor, each fingertip, and the aim line from the bottom centre through the palm |
 | `js/spells.js` | The spellbook and the caster that turns held signs into spells, including Ember Burst charging and the rift trace |
 | `js/world.js` | Foes, waves, projectiles, targeting, score and the practice ground |
 | `js/ui.js`, `js/main.js` | Screens, HUD, settings, keyboard and mouse input, and the game loop |
-| `js/fx.js`, `js/glyphs.js`, `js/audio.js`, `js/util.js` | Effects and sigils, spell and hand drawings, Web Audio sound, and small helpers |
+| `js/scene.js` | The 3D arena, drawn with Three.js: the foes, spells, hand, floor and starfield |
+| `js/overlay.js` | The 2D layer on top: the title sigil, the stasis tint, health bars, warning rings, the damage vignette, floating numbers and screen flashes |
+| `js/fx.js` | Glow sprites, magic circles, lightning paths, and the particle and text effects |
+| `js/glyphs.js`, `js/audio.js`, `js/util.js` | Spell and sign drawings for the menus, Web Audio sound, and small helpers |
+| `vendor/three/` | Three.js r160.1, unmodified, under the MIT licence (see `LICENSE` in that folder) |

@@ -35,7 +35,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-#stage {
+#stage, #overlay {
   position: fixed;
   inset: 0;
   width: 100%;
