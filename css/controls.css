@@ -109,6 +109,11 @@
 }
 .finger.on .fk { border-color: var(--gold-hi); background: rgba(233, 196, 106, 0.25); }
 
+/* Touch: each finger chip is a touch key (the HUD is see-through to touches, so the chips opt back in),
+   and the game takes over touch gestures while it runs, so a drag aims instead of scrolling. */
+#hud .finger { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body.playing { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
 /* ---- Practice guide: finger status line ---- */
 
 #p-live .ok { color: #7dffb3; }

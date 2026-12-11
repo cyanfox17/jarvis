@@ -61,7 +61,10 @@ export class UI {
   titleInfo({ keys, best, mastered }) {
     const L = fingerLabels(keys);
     const first = mastered === 0 ? ' New here? Learn the six signs in the spellbook first.' : '';
-    $('#title-hint').textContent = `Your fingers are the keys ${L.thumb} · ${L.index} · ${L.middle} · ${L.ring} · ${L.pinky}. Aim with the mouse.${first}`;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    $('#title-hint').textContent = touch
+      ? `Your fingers are the buttons along the bottom: touch one to raise it, and drag to aim.${first}`
+      : `Your fingers are the keys ${L.thumb} · ${L.index} · ${L.middle} · ${L.ring} · ${L.pinky}. Aim with the mouse.${first}`;
     $('#title-best').textContent = best > 0 ? `Best score ${best.toLocaleString()}` : '';
   }
 
@@ -220,7 +223,7 @@ export class UI {
     const up = FINGER_ORDER.filter((f) => hand.up[f]).map((f) => FINGER_NAMES[f].toLowerCase());
     let html;
     if (!up.length) {
-      html = '<span>All fingers down. Press your finger keys to make the sign.</span>';
+      html = '<span>All fingers down. Raise your fingers to make the sign.</span>';
     } else {
       const match = hand.pose === spell.pose;
       html = `<span class="${match ? 'ok' : ''}">Up: ${up.join(', ')}${match ? ' · that is the sign!' : ''}</span>`;

@@ -4,6 +4,7 @@
 import { load, save } from './util.js';
 import { FingerInput, DEFAULT_KEYS, fingerLabels } from './controls.js';
 import { makeHand } from './hand.js';
+import { FINGER_ORDER } from './gestures.js';
 import { Caster, SPELLS, SPELL } from './spells.js';
 import { World } from './world.js';
 import { Effects } from './fx.js';
@@ -63,6 +64,7 @@ const ui = new UI({
 
 function setScreen(name) {
   screen = name;
+  document.body.classList.toggle('playing', GAME_SCREENS.has(name) || name === 'pause'); // no browser panning or zoom mid-game
   ui.show(name); // play and practice have no menu of their own, so every menu hides
   ui.showHud(name === 'play' || name === 'pause' ? 'game' : name === 'practice' ? 'practice' : null);
   caster.enabled = GAME_SCREENS.has(name);
@@ -172,9 +174,29 @@ ui.bindSettings(settings, (key, value) => {
 
 // ------------------------------------------------------------------- input ---
 
-window.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
-window.addEventListener('pointerdown', (e) => { if (e.button === 0) mouse.down = true; });
-window.addEventListener('pointerup', () => { mouse.down = false; });
+// Phones have no keyboard for five keys at once, so each finger chip is also a touch key: touching
+// one raises its finger while it is held (or toggles it, in toggle mode). Those touches never aim.
+const touchKeys = new Map(); // pointer id -> the key code that touch is holding
+FINGER_ORDER.forEach((f, i) => {
+  ui.fingerEls[f].addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || e.button !== 0) return;
+    e.preventDefault();
+    touchKeys.set(e.pointerId, input.keys[i]);
+    input.keydown(input.keys[i]);
+  });
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (touchKeys.has(e.pointerId)) return;
+  mouse.x = e.clientX; mouse.y = e.clientY;
+});
+window.addEventListener('pointerdown', (e) => { if (e.button === 0 && !touchKeys.has(e.pointerId)) mouse.down = true; });
+const pointerEnd = (e) => {
+  if (touchKeys.has(e.pointerId)) { input.keyup(touchKeys.get(e.pointerId)); touchKeys.delete(e.pointerId); return; }
+  mouse.down = false;
+};
+window.addEventListener('pointerup', pointerEnd);
+window.addEventListener('pointercancel', pointerEnd);
 
 window.addEventListener('keydown', (e) => {
   if (capturing !== null) {
