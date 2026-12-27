@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Magpie</title>
+<meta name="claude:search" content="Magpie is a 3D action game about stealing back stolen relief aircraft. Swing between harbour cranes on a grapple line, hook on to planes in flight, throw the smugglers off the roof with their parachutes on, then take the cockpit and land the cargo where people need it. Three missions with real flight physics, a wingsuit, an airdrop, a dead-stick night landing, and a free flight mode. Plays with keyboard and mouse, gamepad or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Steal back the stolen relief planes: swing, climb aboard, take the cockpit, bring the cargo home.">
+<meta name="theme-color" content="#0f1b20">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&family=Barlow+Condensed:wght@500;600;700&family=Nanum+Pen+Script&display=swap">
+<link rel="stylesheet" href="css/magpie.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="js/main.js">
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="The game world"></canvas>
+<canvas id="hud" aria-hidden="true"></canvas>
+<div class="bars" aria-hidden="true"></div>
+
+<div id="touch" class="touch"></div>
+
+<div class="play">
+  <div id="goal" class="goal fades"><p id="goalText"></p></div>
+  <p id="notice" class="notice fades" role="status"></p>
+  <div id="boss" class="boss fades"><p id="bossName"></p><div class="boss-track"><div id="bossBar"></div></div></div>
+  <div id="card" class="card fades"><p id="cardName" class="card-name"></p><p id="cardNote" class="card-note"></p></div>
+  <div id="verdict" class="verdict fades" role="status"><p id="verdictText"></p><p id="verdictHint" class="verdict-hint"></p></div>
+  <div id="low" class="low">
+    <div id="prompt" class="prompt fades"><span id="promptKeys" class="keys"></span><span id="promptText"></span></div>
+    <p id="radio" class="radio fades" aria-live="polite"><span class="plate"><b id="radioWho"></b> <span id="radioText"></span></span></p>
+  </div>
+</div>
+
+<main id="menu" class="menu">
+  <section class="screen boot">
+    <h1>Magpie</h1>
+    <p class="lead">Somebody is stealing the islands’ relief planes. You steal them back.</p>
+    <div class="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><div id="loadBar"></div></div>
+    <p id="loadNote" class="small">Fetching the islands</p>
+  </section>
+</main>
+<noscript><p class="lead" style="padding:24px">Magpie needs JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -97,6 +97,13 @@ function lamp(group, x, y, z, color, size = 0.09) {
   return m;
 }
 
+/** Windscreen frames are a mesh of their own, because the pilot's seat has its own set inside. */
+function frameKit(b) {
+  const f = new Build();
+  f.color = b.color;
+  f.surf = b.surf;
+  return f;
+}
 /** Wires up the moving parts every aircraft shares. */
 function finish(model) {
   const { parts } = model;
@@ -214,11 +221,13 @@ export function makePelican({ stolen = true } = {}) {
   windows(hull, group, [-3.95], 0.3, 0.72, 0.24);
   windows(hull, group, [-2.4, -1.5, 0.6, 1.5, 2.4], 0.26, 0.42, 0.2);
   b.use(top, S.paint);
-  for (const a of [0.42, 1.12, Math.PI / 2, Math.PI - 1.12, Math.PI - 0.42]) for (let i = 0; i < 6; i++) b.beam(hull.point(lerp(-5.14, -4.0, i / 6), a, 0.02), hull.point(lerp(-5.14, -4.0, (i + 1) / 6), a, 0.02), 0.06);
-  for (let i = 0; i < 12; i++) for (const z of [-5.13, -4.0]) b.beam(hull.point(z, lerp(0.42, Math.PI - 0.42, i / 12), 0.02), hull.point(z, lerp(0.42, Math.PI - 0.42, (i + 1) / 12), 0.02), 0.06);
+  const fr = frameKit(b);
+  for (const a of [0.42, 1.12, Math.PI / 2, Math.PI - 1.12, Math.PI - 0.42]) for (let i = 0; i < 6; i++) fr.beam(hull.point(lerp(-5.14, -4.0, i / 6), a, 0.02), hull.point(lerp(-5.14, -4.0, (i + 1) / 6), a, 0.02), 0.06);
+  for (let i = 0; i < 12; i++) for (const z of [-5.13, -4.0]) fr.beam(hull.point(z, lerp(0.42, Math.PI - 0.42, i / 12), 0.02), hull.point(z, lerp(0.42, Math.PI - 0.42, (i + 1) / 12), 0.02), 0.06);
   const art = sideArt(stolen);
   group.add(decal(hull.patch(4.2, -1.2, -0.52, 0.02, 14, 6), art), decal(hull.patch(-1.2, 4.2, Math.PI + 0.52, Math.PI - 0.02, 14, 6), art));
-  group.add(b.mesh());
+  const frames = fr.mesh();
+  group.add(b.mesh(), frames);
   solids.capsule(new V3(0, 0.1, -4.6), new V3(0, 0.14, 3.6), 1.06, { hull: 1 });
   solids.capsule(new V3(0, 0.3, 4.2), new V3(0, 0.62, 6.4), 0.66, { hull: 1 });
   solids.box(new V3(0, 0.9, -1), new V3(0.62, 0.36, 3.2), null, { hull: 1 });
@@ -227,7 +236,7 @@ export function makePelican({ stolen = true } = {}) {
   lamp(group, 10.0, 1.5, -1.0, 0x18ff50);
   lamp(group, -10.0, 1.5, -1.0, 0xff2010);
   return finish({
-    kind: 'pelican', name: 'Pelican', group, solids, parts, hull,
+    kind: 'pelican', name: 'Pelican', group, solids, parts, hull, frames,
     hooks: [
       { p: new V3(0, 0.3, 8.1), perch: new V3(0, 1.45, 3.4), via: new V3(0, 1.8, 6) },
       { p: new V3(1.86, -1.2, 0.55), perch: new V3(1.2, 1.62, -0.4), via: new V3(3.6, 0.2, 0.9) },
@@ -396,12 +405,14 @@ export function makeHeron({ stolen = true } = {}) {
   windows(hull, group, [-12.6], 0.02, 0.7, 0.16);
   windows(hull, group, [-7.4, -3.6, 4.4], 0.42, 0.4, 0.09);
   b.use(top, S.paint);
-  for (const a of [0.5, 0.95, 1.36, Math.PI - 1.36, Math.PI - 0.95, Math.PI - 0.5]) for (let i = 0; i < 5; i++) b.beam(hull.point(lerp(-12.38, -10.96, i / 5), a, 0.03), hull.point(lerp(-12.38, -10.96, (i + 1) / 5), a, 0.03), 0.1);
-  for (let i = 0; i < 14; i++) for (const z of [-12.38, -10.96]) b.beam(hull.point(z, lerp(0.5, Math.PI - 0.5, i / 14), 0.03), hull.point(z, lerp(0.5, Math.PI - 0.5, (i + 1) / 14), 0.03), 0.1);
+  const fr = frameKit(b);
+  for (const a of [0.5, 0.95, 1.36, Math.PI - 1.36, Math.PI - 0.95, Math.PI - 0.5]) for (let i = 0; i < 5; i++) fr.beam(hull.point(lerp(-12.38, -10.96, i / 5), a, 0.03), hull.point(lerp(-12.38, -10.96, (i + 1) / 5), a, 0.03), 0.1);
+  for (let i = 0; i < 14; i++) for (const z of [-12.38, -10.96]) fr.beam(hull.point(z, lerp(0.5, Math.PI - 0.5, i / 14), 0.03), hull.point(z, lerp(0.5, Math.PI - 0.5, (i + 1) / 14), 0.03), 0.1);
   b.use(0x24282a, S.steel).tube([0, 2.5, -6], [0, 3.4, -5.4], 0.05, 0.02, 6).tube([0, 2.5, 3], [0, 3.1, 3.4], 0.04, 0.02, 6);
   const art = sideArt(stolen);
   group.add(decal(hull.patch(4.0, -5.6, -0.24, 0.3, 14, 6), art), decal(hull.patch(-5.6, 4.0, Math.PI + 0.24, Math.PI - 0.3, 14, 6), art));
-  group.add(b.mesh());
+  const frames = fr.mesh();
+  group.add(b.mesh(), frames);
   // Collision: hollow hull, floor, bulkhead, nose
   hullSolids(solids, hull, -6.4, 5.9, { slabs: 14, thick: 0.22, tag: { hull: 1 } });
   hullSolids(solids, hull, 5.9, 10.6, { slabs: 14, thick: 0.2, skip: (a) => a > 3.66 && a < 5.76, tag: { hull: 1 } });
@@ -415,7 +426,7 @@ export function makeHeron({ stolen = true } = {}) {
   lamp(group, 19.6, 2.95, -0.8, 0x18ff50, 0.12);
   lamp(group, -19.6, 2.95, -0.8, 0xff2010, 0.12);
   return finish({
-    kind: 'heron', name: 'Heron', group, solids, parts, hull, cargo,
+    kind: 'heron', name: 'Heron', group, solids, parts, hull, frames, cargo,
     hooks: [
       { p: new V3(0, -1.9, 9.8), perch: new V3(0, -1.6, 7.4), via: new V3(0, -0.6, 10.6) },
       { p: new V3(1.4, -1.4, 7.4), perch: new V3(0.8, -1.5, 6.6), via: new V3(1.2, -0.4, 10.4) },
@@ -481,8 +492,9 @@ export function makeGannet({ stolen = true } = {}) {
   pane(group, hull.patch(-19.0, -17.35, 0.42, Math.PI - 0.42, 8, 20, 0.02));
   windows(hull, group, [-16.7], 0.5, 0.8, 0.12);
   b.use(skin, S.paint);
-  for (const a of [0.42, 0.95, 1.36, Math.PI - 1.36, Math.PI - 0.95, Math.PI - 0.42]) for (let i = 0; i < 5; i++) b.beam(hull.point(lerp(-19.05, -17.3, i / 5), a, 0.03), hull.point(lerp(-19.05, -17.3, (i + 1) / 5), a, 0.03), 0.11);
-  for (let i = 0; i < 14; i++) for (const z of [-19.05, -17.3]) b.beam(hull.point(z, lerp(0.42, Math.PI - 0.42, i / 14), 0.03), hull.point(z, lerp(0.42, Math.PI - 0.42, (i + 1) / 14), 0.03), 0.11);
+  const fr = frameKit(b);
+  for (const a of [0.42, 0.95, 1.36, Math.PI - 1.36, Math.PI - 0.95, Math.PI - 0.42]) for (let i = 0; i < 5; i++) fr.beam(hull.point(lerp(-19.05, -17.3, i / 5), a, 0.03), hull.point(lerp(-19.05, -17.3, (i + 1) / 5), a, 0.03), 0.11);
+  for (let i = 0; i < 14; i++) for (const z of [-19.05, -17.3]) fr.beam(hull.point(z, lerp(0.42, Math.PI - 0.42, i / 14), 0.03), hull.point(z, lerp(0.42, Math.PI - 0.42, (i + 1) / 14), 0.03), 0.11);
   // Roof hatches with handrails, aerials: things to duck behind
   b.use(0x5a6063, S.steel);
   const roof = (z) => hull.at(z)[0] + hull.at(z)[2];
@@ -499,7 +511,8 @@ export function makeGannet({ stolen = true } = {}) {
   }
   const art = sideArt(true);
   group.add(decal(hull.patch(6, -10, -0.1, 0.42, 16, 6), art), decal(hull.patch(-10, 6, Math.PI + 0.1, Math.PI - 0.42, 16, 6), art));
-  group.add(b.mesh());
+  const frames = fr.mesh();
+  group.add(b.mesh(), frames);
   solids.capsule(new V3(0, 0, -15.6), new V3(0, 0.05, 9.4), 2.82, { hull: 1 });
   solids.capsule(new V3(0, 0.6, 12), new V3(0, 1.5, 17), 1.85, { hull: 1 });
   solids.capsule(new V3(0, -0.3, -18.6), new V3(0, -0.1, -16), 2.2, { hull: 1 });
@@ -508,7 +521,7 @@ export function makeGannet({ stolen = true } = {}) {
   lamp(group, 22, 1.5, 4.8, 0x18ff50, 0.16);
   lamp(group, -22, 1.5, 4.8, 0xff2010, 0.16);
   return finish({
-    kind: 'gannet', name: 'Gannet', group, solids, parts, hull, jets,
+    kind: 'gannet', name: 'Gannet', group, solids, parts, hull, frames, jets,
     hooks: [
       { p: new V3(0, 3.2, 14.6), perch: new V3(0, 3.0, 9.4), via: new V3(1.5, 4.4, 12.5) },
       { p: new V3(0, -1.4, 14), perch: new V3(0, 3.0, 9.4), via: new V3(3.6, 1.4, 12.5) },

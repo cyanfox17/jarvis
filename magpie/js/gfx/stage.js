@@ -203,6 +203,15 @@ export class Stage {
     this.film.render(r, null);
   }
 
+  /** Changes picture quality on the fly. Shadow filtering and particle counts stay as they were at start. */
+  setTier(name) {
+    this.tier = TIERS[name];
+    this.scale = this.cap = this.tier.scale;
+    this.slow = 0;
+    this.hdr?.dispose();
+    this.hdr = null;
+    this.resize();
+  }
   /** Trades resolution for frame rate. Called with real frame times in milliseconds. */
   tune(ms) {
     if (this.locked || ms > 250) return;
@@ -216,7 +225,8 @@ export class Stage {
       this.scale = Math.max(lo, this.scale * (mean > 32 ? 0.75 : 0.88));
       this.calm = 0;
       this.makeTargets();
-    } else if (mean < 17.4) {
+    } else if (mean > 28 && this.scale <= lo) this.slow = (this.slow || 0) + 1; // nothing left to trade: the page may drop a tier
+    else if (mean < 17.4) {
       this.calm = (this.calm || 0) + 1;
       const next = Math.min(this.tier.scale, this.scale * 1.1);
       if (this.calm > 6 && next > this.scale && next < this.cap * 0.99) {

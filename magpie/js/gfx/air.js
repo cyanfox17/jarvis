@@ -13,6 +13,8 @@ export const U = {
   uCloudSh: { value: new THREE.Vector4(1 / 5200, 0, 0, 0.5) }, // scale, drift x, drift z, strength
   uCover: { value: 0.5 },
   uDark: { value: 0 }, // 0 by day, 1 at night: windows and lamps come on
+  uMist: { value: 0 }, // extra extinction per metre inside a cloud
+  uPower: { value: new THREE.Vector4(0, 0, 1e6, 0) }, // x, z, radius with electricity, radius of the region that can lose it
 };
 
 export const LUT_W = 192, LUT_H = 128;
@@ -21,7 +23,7 @@ export const AIR_GLSL = /* glsl */ `
 uniform sampler2D uSkyLut, uShade, uNoise;
 uniform vec3 uSunDir;
 uniform vec4 uAir, uCloudSh;
-uniform float uTime, uCover, uDark;
+uniform float uTime, uCover, uDark, uMist;
 vec3 skyAt(vec3 rd) {
   float l = asin(clamp(rd.y, -1., 1.));
   float v = .5 + .5 * sign(l) * sqrt(abs(l) / 1.5707963);
@@ -38,6 +40,7 @@ float sunReach(vec3 p) {
   float k = smoothstep(uCover - .1, uCover + .13, c) * uCloudSh.w * smoothstep(1500., 1000., p.y);
   return m * (1. - k);
 }
+vec3 mistCol(vec3 rd) { return skyAt(vec3(rd.x, .4, rd.z)) * .75 + skyAt(vec3(rd.x, .05, rd.z)) * .35; }
 /** Haze between the eye and a point, tinted by the sky in that direction. */
 vec3 airOver(vec3 col, vec3 p) {
   vec3 ray = p - cameraPosition;
@@ -48,7 +51,8 @@ vec3 airOver(vec3 col, vec3 p) {
   float edge = d * 1.4e-5; // the sea has to end somewhere; let the haze close it off
   edge *= edge;
   vec3 ext = exp(-od * vec3(.72, 1., 1.42) - edge * edge);
-  return col * ext + skyAt(vec3(rd.x, max(rd.y, .012), rd.z)) * uAir.z * (1. - ext);
+  col = col * ext + skyAt(vec3(rd.x, max(rd.y, .012), rd.z)) * uAir.z * (1. - ext);
+  return uMist > 0. ? mix(mistCol(rd), col, exp(-uMist * d)) : col;
 }
 `;
 
@@ -260,6 +264,7 @@ void main() {
     float h = hash(i);
     if (h > .988) c += uStars * smoothstep(.22, .0, length(f)) * (h - .988) * 60. * smoothstep(0., .25, rd.y);
   }
+  if (uMist > 0.) c = mix(mistCol(rd), c, exp(-uMist * 2500.));
   gl_FragColor = vec4(c, 1.);
 }`;
 

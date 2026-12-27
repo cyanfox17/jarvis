@@ -7,7 +7,7 @@ import { AIR_GLSL, U } from './air.js';
 const VERT = /* glsl */ `
 attribute vec3 aPos, aCol, aDir; attribute vec4 aOpt;
 varying vec2 vUv; varying vec3 vC, vP;
-uniform float uTime, uGain;
+uniform float uTime, uGain; uniform vec4 uPower;
 void main() {
   vec3 pos = aPos;
   float kind = floor(aOpt.y + .5), k = 1.;
@@ -25,6 +25,10 @@ void main() {
   else if (kind == 5.) {                                                       // lighthouse
     float a = uTime * aOpt.w + aOpt.z;
     k = .03 + 9. * pow(max(0., dot(normalize(-F.xz), vec2(cos(a), sin(a)))), 260.);
+  }
+  if (kind != 4. && kind != 5.) {
+    float pd = distance(pos.xz, uPower.xy);
+    if (pd < uPower.w) k *= 1. - smoothstep(uPower.z - 40., uPower.z, pd);
   }
   float px = d * .0011, w = max(aOpt.x, px);
   vC *= k * uGain * min(1., aOpt.x / px + .16);

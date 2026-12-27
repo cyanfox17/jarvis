@@ -268,7 +268,9 @@ const SURFACE = /* glsl */ `
     // House windows: dark glass by day, some of them lit once the sun is low.
     vec3 cell = floor(vOP * .45);
     float lit = step(.42, fract(sin(dot(cell, vec3(12.99, 78.23, 37.7))) * 43758.5453));
-    totalEmissiveRadiance += vec3(1., .5, .17) * lit * uDark * uDark * 2.2;
+    float pd = distance(vAirPos.xz, uPower.xy);
+    float on = pd > uPower.w ? 1. : 1. - smoothstep(uPower.z - 90., uPower.z, pd + 60. * fract(cell.x * .37 + cell.z * .71));
+    totalEmissiveRadiance += vec3(1., .5, .17) * lit * on * uDark * uDark * 2.2;
   }
   // Paint fails at random and rusts.
   float rust = smoothstep(.63, .74, g2.r * .55 + g1.g * .3 + g2.b * .15 + (wear - .5) * .22) * step(.31, wear) * step(kind, 2.5) * step(kind + sRough, 2.9);
@@ -287,7 +289,7 @@ export function surfaceMaterial(extra = null) {
   patch(m, 'surface' + JSON.stringify(Object.keys(extra || {})), (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + SURF_V).replace('#include <begin_vertex>', '#include <begin_vertex>' + SURF_V2);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vSurf; varying vec3 vOP, vON, vTan;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vSurf; varying vec3 vOP, vON, vTan; uniform vec4 uPower;')
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + SURFACE)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sMetal;')

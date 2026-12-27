@@ -1,5 +1,6 @@
 // Players made of a few rules. They press the same buttons a person would.
-import { V3, DEG, clamp, lookAt, aimAt, eye } from './harness.mjs';
+import { V3, DEG, clamp } from '../js/core/math.js';
+import { lookAt, aimAt, eye } from './pad.mjs';
 import { STRIPS, bearing } from '../js/world/layout.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

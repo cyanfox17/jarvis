@@ -209,10 +209,11 @@ function bridge(world, b) {
   // Scaffold from the parapet down to it, either side of the west end: wide enough to jump onto
   for (const s of [-1, 1]) {
     const x0 = cx - 19, z1 = s * 11.2;
-    b.use(0x9a9d98, S.steel).box(x0, D - 4.4, s * 8.1, 7, 0.16, 6.2, { solid: true }).box(x0, gy, s * 6.6, 7, 0.16, 9.2, { solid: true });
-    b.use(0xb9743a, S.cloth).box(x0, D - 3.75, z1, 7, 1.15, 0.06, { solid: true }).box(x0, gy + 0.62, z1, 7, 1.1, 0.06, { solid: true });
-    b.use(0xd0a526, S.paint).box(x0, D - 3.1, z1, 7.1, 0.07, 0.07).box(x0, gy + 1.25, z1, 7.1, 0.07, 0.07);
-    for (const x of [-22.4, -15.6]) b.tube([cx + x, gy, z1], [cx + x, D + 1.3, z1], 0.06, 0.06, 5).tube([cx + x, gy, s * 5.1], [cx + x, D - 2.4, s * 5.1], 0.06, 0.06, 5).beam([cx + x, D - 2.5, s * 4.6], [cx + x, D - 2.5, z1], 0.16);
+    b.use(0x9a9d98, S.steel).box(x0, D - 5.2, s * 8.1, 7, 0.16, 6.2, { solid: true }).box(x0, gy, s * 6.6, 7, 0.16, 9.2, { solid: true });
+    b.use(0xc7662a, S.cloth).box(x0, D - 1, z1, 7, 8.4, 0.08, { solid: true }).box(x0, gy + 0.62, z1, 7, 1.1, 0.06, { solid: true });
+    b.use(0xd0a526, S.paint);
+    for (const y of [D + 3.2, D + 0.9, D - 1.6, D - 4.1, gy + 1.25]) b.box(x0, y, z1 + s * 0.08, 7.1, 0.07, 0.07);
+    for (const x of [-22.4, -15.6]) b.tube([cx + x, gy, z1 + s * 0.08], [cx + x, D + 3.6, z1 + s * 0.08], 0.06, 0.06, 5).tube([cx + x, gy, s * 5.1], [cx + x, D - 2.4, s * 5.1], 0.06, 0.06, 5).beam([cx + x, D - 2.5, s * 4.6], [cx + x, D - 2.5, z1], 0.16);
   }
   b.use(0xc9822a, S.paint).box(cx + 15, gy + 0.55, 0.7, 1.4, 0.9, 0.9, { solid: true }).box(cx - 16, gy + 0.4, -0.8, 0.8, 0.6, 0.6, { solid: true });
   b.use(0xffd9a0, S.lamp).box(cx - 21.6, gy + 1.5, 0, 0.3, 0.3, 0.3).box(cx + 21.6, gy + 1.5, 0, 0.3, 0.3, 0.3);

@@ -4,8 +4,8 @@
 import { clamp } from './math.js';
 
 const KEYS = {
-  Space: 'jump', KeyE: 'hook', KeyF: 'act', ShiftLeft: 'reel', ShiftRight: 'reel', ControlLeft: 'pay', KeyC: 'camera', KeyG: 'gear', KeyV: 'flaps', KeyB: 'drop', KeyX: 'flare',
-  Escape: 'pause', KeyP: 'pause', KeyR: 'restart', KeyQ: 'rudL', Tab: 'map', Enter: 'ok',
+  Space: 'jump', KeyE: 'hook', KeyF: 'act', ShiftLeft: 'reel', ShiftRight: 'reel', KeyZ: 'pay', KeyC: 'camera', KeyG: 'gear', KeyV: 'flaps', KeyB: 'drop', KeyX: 'flare',
+  Escape: 'pause', KeyP: 'pause', KeyR: 'restart', Enter: 'ok',
 };
 
 export class Input {
@@ -30,7 +30,7 @@ export class Input {
     const on = (t, e, f, o) => t.addEventListener(e, f, o);
     on(window, 'keydown', (e) => {
       if (!this.active && e.code !== 'Escape') return;
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash'].includes(e.code) || (e.ctrlKey && ['KeyS', 'KeyW', 'KeyD', 'KeyA'].includes(e.code))) e.preventDefault();
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.setDevice('keys');
       this.keys.add(e.code);
@@ -74,6 +74,7 @@ export class Input {
       if (was && !this.locked && this.active) this.onUnlock?.();
     });
     on(document, 'pointerlockerror', () => (this.free = true));
+    on(window, 'pointerdown', (e) => e.pointerType === 'touch' && this.setDevice('touch'), true);
     on(window, 'wheel', (e) => this.active && (this.wheel = Math.sign(e.deltaY)), { passive: true });
   }
   setDevice(d) {
@@ -111,11 +112,11 @@ export class Input {
     h.act = !!k('KeyF');
     h.hook = !!(k('KeyE') || this.mouse.left);
     h.reel = !!(k('ShiftLeft') || k('ShiftRight') || this.mouse.right);
-    h.pay = !!(k('ControlLeft') || k('KeyC') * 0);
+    h.pay = !!k('KeyZ');
     h.rudL = !!k('KeyQ');
     h.rudR = !!k('KeyE');
     h.brake = !!(k('Space') || k('KeyB'));
-    this.throttle = k('ShiftLeft') + k('ShiftRight') - k('ControlLeft') - k('KeyZ');
+    this.throttle = Math.min(1, k('ShiftLeft') + k('ShiftRight')) - k('KeyZ');
     if (this.free) {
       this.look.x += this.edge.x * dt * 2.4;
       this.look.y += this.edge.y * dt * 1.4;
@@ -145,7 +146,7 @@ export class Input {
     if (!g) return;
     const dz = (v) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84), b = (i) => (g.buttons[i]?.value || 0) > 0.4;
     const ax = dz(g.axes[0]), ay = dz(g.axes[1]), lx = dz(g.axes[2]), ly = dz(g.axes[3]);
-    const map = { jump: b(0), camera: b(3), act: b(2), pay: b(4), hook: b(7) || b(5), reel: b(6), flare: b(1), gear: b(13), flaps: b(12), drop: b(14), pause: b(9), restart: b(8) };
+    const map = { jump: b(0), camera: b(3), act: b(2), pay: b(4), hook: b(7) || b(5), reel: b(6), flare: b(1), gear: b(13), flaps: b(12), drop: b(0), pause: b(9), restart: b(8) };
     if (ax || ay || lx || ly || Object.values(map).some(Boolean)) this.setDevice('pad');
     if (this.device !== 'pad') return;
     add(ax, -ay);

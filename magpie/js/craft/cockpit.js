@@ -3,7 +3,7 @@
 import { THREE, V3, DEG, clamp, lerp, headingOf } from '../core/math.js';
 import { Build, S, surfaceMaterial } from '../gfx/build.js';
 
-const KT = 1.944, FT = 3.281, CW = 1024, CH = 288;
+const CW = 1024, CH = 288; // the panel texture; all dials are metric
 const HALF = { pelican: 0.8, heron: 1.16, gannet: 1.22 };
 
 export class Cockpit {
@@ -45,13 +45,13 @@ export class Cockpit {
     b.use(0x1a1c1d, S.plain).box(0, -0.42, 0.985, 0.72, 1.45, 0.03);
     // Window posts
     b.use(shell, S.plain);
-    const post = (a, c, w = 0.042, h = 0.06) => b.beam(a, c, w, h);
+    const post = (a, c, w = 0.032, h = 0.05) => b.beam(a, c, w, h);
     const top = 0.4, sill = -0.215, fx = W * 0.68;
-    post([0, sill - 0.05, -1.12], [0, top, -0.68], 0.045);
+    post([0, sill - 0.05, -1.12], [0, top, -0.68], 0.034);
     for (const s of [-1, 1]) {
       post([s * fx, sill - 0.05, -1.06], [s * W * 0.6, top, -0.64]);
       post([s * W, sill, -0.42], [s * W * 0.86, top, -0.4]);
-      post([s * W, sill, 0.34], [s * W * 0.86, top, 0.34], 0.07, 0.12);
+      post([s * W, sill, 0.34], [s * W * 0.86, top, 0.34], 0.06, 0.1);
       post([s * fx, sill - 0.05, -1.06], [s * W, sill, -0.42], 0.05, 0.06);
       post([s * W, sill, -0.42], [s * W, sill, 1.0], 0.05, 0.07);
       post([s * W * 0.6, top, -0.64], [s * W * 0.86, top, -0.4], 0.06);
@@ -174,11 +174,11 @@ export class Cockpit {
     }
     this.dial = (i) => [this.px + ((i % 3) - 1) * 112, 74 + Math.floor(i / 3) * 128];
     this.R = 48;
-    this.maxKt = Math.ceil((spec.vne * KT * 1.08) / 50) * 50;
+    this.max = Math.ceil((spec.vne * 1.08) / 40) * 40;
     for (const o of [this.px, CW - this.px]) {
       const D = (i) => [o + ((i % 3) - 1) * 112, 74 + Math.floor(i / 3) * 128];
       for (let i = 0; i < 6; i++) this.gauge(c, ...D(i), this.R);
-      const [ax, ay] = D(0), step = this.maxKt > 300 ? 50 : 20, sweep = (v) => (-150 + (v / this.maxKt) * 300) * DEG;
+      const [ax, ay] = D(0), step = 20, sweep = (v) => (-150 + (v / this.max) * 300) * DEG;
       const arc = (v0, v1, col, w, r) => {
         c.strokeStyle = col;
         c.lineWidth = w;
@@ -186,20 +186,20 @@ export class Cockpit {
         c.arc(ax, ay, r, sweep(v0) - Math.PI / 2, sweep(v1) - Math.PI / 2);
         c.stroke();
       };
-      arc(spec.vr * KT * 0.92, spec.vne * KT * 0.86, '#3fae5a', 4, this.R - 2);
-      arc(spec.vne * KT * 0.86, spec.vne * KT, '#e0b23a', 4, this.R - 2);
-      arc(spec.vr * KT * 0.76, spec.vapp * KT * 1.35, '#e9ece4', 2.5, this.R - 6);
-      arc(spec.vne * KT, spec.vne * KT + 4, '#e2402a', 10, this.R - 4);
-      this.ticks(c, ax, ay, this.R - 1, -150 * DEG, 150 * DEG, this.maxKt / step, (i) => String((i * step) / 10), 2);
+      arc(spec.vr * 0.92, spec.vne * 0.86, '#3fae5a', 4, this.R - 2);
+      arc(spec.vne * 0.86, spec.vne, '#e0b23a', 4, this.R - 2);
+      arc(spec.vr * 0.76, spec.vapp * 1.35, '#e9ece4', 2.5, this.R - 6);
+      arc(spec.vne, spec.vne + 2, '#e2402a', 10, this.R - 4);
+      this.ticks(c, ax, ay, this.R - 1, -150 * DEG, 150 * DEG, this.max / step, (i) => String((i * step) / 10), 2);
       const [tx, ty] = D(2);
       this.ticks(c, tx, ty, this.R - 1, 0, Math.PI * 2 * 0.9, 9, (i) => String(i));
       const [vx, vy] = D(5);
-      this.ticks(c, vx, vy, this.R - 1, -240 * DEG, 60 * DEG, 8, (i) => String(Math.abs(i - 4)), 2);
+      this.ticks(c, vx, vy, this.R - 1, -240 * DEG, 60 * DEG, 8, (i) => String(Math.abs(i - 4) * 5), 2);
       c.font = '600 9px "B612", sans-serif';
       c.fillStyle = '#9aa39f';
-      c.fillText('KT ×10', ax, ay + 17);
-      c.fillText('ALT', tx, ty - 16);
-      c.fillText('FPM ×1000', vx, vy + 20);
+      c.fillText('M/S ×10', ax, ay + 17);
+      c.fillText('METRES', tx, ty - 16);
+      c.fillText('CLIMB M/S', vx, vy + 20);
     }
     this.eng = [];
     const ew = 220 / Math.max(n, 3);
@@ -235,7 +235,14 @@ export class Cockpit {
   paint(alerts) {
     const c = this.ctx, f = this.craft.flight, spec = f.spec, R = this.R, hdg = headingOf(f.forward(_f));
     c.drawImage(this.back, 0, 0);
-    const alt = Math.max(0, f.pos.y) * FT, bank = f.bank, pitch = f.pitch;
+    if (alerts?.OFF) {
+      // No current: dark glass, needles gone
+      c.fillStyle = 'rgba(4,6,7,.86)';
+      c.fillRect(0, 0, CW, CH);
+      this.tex.needsUpdate = true;
+      return;
+    }
+    const alt = Math.max(0, f.pos.y), bank = f.bank, pitch = f.pitch;
     // Attitude: a painted ball behind a fixed aircraft symbol
     let [x, y] = this.dial(1);
     c.save();
@@ -319,7 +326,7 @@ export class Cockpit {
     c.fill();
     // Needles
     [x, y] = this.dial(0);
-    this.needle(x, y, (-150 + (Math.min(this.maxKt, f.speed * KT) / this.maxKt) * 300) * DEG, R - 7);
+    this.needle(x, y, (-150 + (Math.min(this.max, f.speed) / this.max) * 300) * DEG, R - 7);
     [x, y] = this.dial(2);
     c.fillStyle = '#0d0f10';
     c.fillRect(x - 24, y + 10, 48, 16);
@@ -330,7 +337,7 @@ export class Cockpit {
     this.needle(x, y, ((alt % 10000) / 10000) * Math.PI * 2, R * 0.52, 5);
     this.needle(x, y, ((alt % 1000) / 1000) * Math.PI * 2, R - 6, 2.5);
     [x, y] = this.dial(5);
-    this.needle(x, y, (-90 + clamp((f.vs * FT * 60) / 1000, -4.2, 4.2) * 37.5) * DEG, R - 7);
+    this.needle(x, y, (-90 + clamp(f.vel.y / 5, -4.2, 4.2) * 37.5) * DEG, R - 7);
     this.eng.forEach(([ex, er], i) => {
       const ok = f.engineOk[i], v = f.spool[i];
       this.needle(ex, 50, (-130 + v * 236) * DEG, er - 3, 2.2, ok ? '#f6f7f2' : '#e2402a');
@@ -358,7 +365,7 @@ export class Cockpit {
     c.fillStyle = '#8fe0a6';
     c.font = '700 14px "B612 Mono", monospace';
     c.textAlign = 'left';
-    c.fillText(`HDG ${String(Math.round(((hdg % 360) + 360) % 360)).padStart(3, '0')}  ${String(Math.round(f.speed * KT)).padStart(3, ' ')} KT`, gx + 8, 237);
+    c.fillText(`HDG ${String(Math.round(((hdg % 360) + 360) % 360)).padStart(3, '0')}  ${String(Math.round(f.speed)).padStart(3, ' ')} M/S`, gx + 8, 237);
     c.fillText(w.line || 'RADIO 121.90', gx + 8, 254);
     this.tex.needsUpdate = true;
   }

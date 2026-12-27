@@ -458,7 +458,7 @@ export class Game {
   }
   stick(input) {
     const s = this.ctl ||= { pitch: 0, roll: 0, yaw: 0, throttle: 0, brake: 0 };
-    s.pitch = input.move.y * (input.invert ? 1 : -1);
+    s.pitch = input.move.y * (input.invertFly ? 1 : -1);
     s.roll = input.move.x;
     s.yaw = (input.held.rudR ? 1 : 0) - (input.held.rudL ? 1 : 0);
     s.throttle = input.throttle || 0;
