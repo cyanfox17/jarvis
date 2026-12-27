@@ -84,7 +84,6 @@ export class Score {
     if (len) {
       g.gain.setTargetAtTime(0, at + len, tail);
       end = at + len + tail * 6;
-      s.stop(end);
     }
     let n = s;
     if (cut) {
@@ -101,6 +100,7 @@ export class Score {
     }
     n.connect(this.out);
     s.start(at, s.loop ? Math.random() * 3 : 0);
+    if (len) s.stop(end);
     s.onended = () => n.disconnect();
     this.live.push({ s, g, end });
   }

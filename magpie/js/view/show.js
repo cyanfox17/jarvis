@@ -397,7 +397,7 @@ export function introShot(id, G) {
   return null;
 }
 /** Slow turns around the aircraft once the job is done. */
-export function outroShot(G, id) {
+export function outroShot(G, id, aspect) {
   const c = G.player.base, a0 = Math.random() * 6.28;
   if (!c) return null;
   const s = c.model.size;
@@ -412,6 +412,7 @@ export function outroShot(G, id) {
       o.pos.y += lerp(9, 24, k);
       o.look.copy(c.pos).lerp(h, 0.3).y += lerp(3, 8, k);
       o.fov = 46;
+      beside(o, aspect() > 1, 0.2);
     };
   }
   return (t, o) => {
@@ -420,6 +421,7 @@ export function outroShot(G, id) {
     o.pos.y = Math.max(c.pos.y + s * 0.35, G.world.ground(o.pos.x, o.pos.z) + 2);
     o.look.copy(c.pos).y += s * 0.1;
     o.fov = 44;
+    beside(o, aspect() > 1);
   };
 }
 /** Behind the title: the hero on the line, the harbour stacks sliding by. */
@@ -428,7 +430,6 @@ export function titleShot(G, aspect) {
     const p = G.player, c = G.world.crafts[0], shot = Math.floor(t / 11) % 3, u = (t % 11) / 11;
     if (!c) return;
     const wide = aspect() > 1, f = c.dirToWorld(_a.set(0, 0, -1), _a).setY(0).normalize(), r = _b.set(-f.z, 0, f.x);
-    // Leave room for the words: subject to the right on wide screens, high up on tall ones
     if (shot === 0) {
       o.pos.copy(p.pos).addScaledVector(f, lerp(-9.5, -7.5, u)).addScaledVector(r, lerp(-3.4, -2.2, u)).y += lerp(-1.2, 0.2, u);
       o.look.copy(p.pos).addScaledVector(f, 14).y += 5.4;
@@ -442,13 +443,19 @@ export function titleShot(G, aspect) {
       o.look.copy(c.pos).lerp(p.pos, 0.5);
       o.fov = 44;
     }
-    _c.subVectors(o.look, o.pos);
-    const d = _c.length();
-    _c.normalize().cross(_up).normalize();
-    if (wide) o.look.addScaledVector(_c, -d * 0.26);
-    else o.look.y -= d * 0.3;
-    if (!wide) o.fov += 16;
+    beside(o, wide);
   };
+}
+/** Leave room for the words: subject to the right on wide screens, high up on tall ones. */
+function beside(o, wide, k = 0.26) {
+  _c.subVectors(o.look, o.pos);
+  const d = _c.length();
+  _c.normalize().cross(_up).normalize();
+  if (wide) o.look.addScaledVector(_c, -d * k);
+  else {
+    o.look.y -= d * 0.3;
+    o.fov += 16;
+  }
 }
 const _a = new V3(), _b = new V3(), _c = new V3(), _up = new V3(0, 1, 0), _box = new THREE.Box3();
 export { Q4, DEG };

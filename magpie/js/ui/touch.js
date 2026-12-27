@@ -153,7 +153,7 @@ export class Touch {
       const d = this.want - f.throttle;
       this.t.held.thrUp = this.drag && d > 0.03;
       this.t.held.thrDn = this.drag && d < -0.03;
-      this.handle.style.bottom = `${clamp(this.drag ? this.want : f.throttle) * 100}%`;
+      this.handle.style.bottom = `calc(22px + (100% - 44px) * ${clamp(this.drag ? this.want : f.throttle).toFixed(3)})`;
       this.lever.hidden = !f.engineOk.some(Boolean);
     } else {
       this.lever.hidden = true;

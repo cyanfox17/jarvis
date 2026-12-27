@@ -9,6 +9,7 @@ export const S = {
   paint: [0.55, 0.0, 0, 0.55], fresh: [0.38, 0.0, 0, 0.18], steel: [0.42, 0.85, 0, 0.3], dark: [0.7, 0.3, 0, 0.4],
   concrete: [0.92, 0, 3, 0.6], ribbed: [0.55, 0, 1, 0.75], sheet: [0.5, 0.25, 2, 0.6], glass: [0.06, 0.1, 4, 0],
   wood: [0.85, 0, 5, 0.5], rubber: [0.92, 0, 0, 0.1], turf: [1, 0, 6, 0], plain: [0.8, 0, 0, 0.25], lamp: [0.4, 0, 7, 0], cloth: [0.95, 0, 0, 0.3], skin: [0.36, 0.12, 8, 0.5], bare: [0.3, 0.75, 8, 0.45], pane: [0.07, 0.1, 9, 0],
+  street: [0.4, 0, 10, 0],
 };
 
 const _v = new V3(), _n = new V3(), _q = new Q4(), _m = new THREE.Matrix4(), _c = new THREE.Color(), _m3 = new THREE.Matrix3();
@@ -264,13 +265,13 @@ const SURFACE = /* glsl */ `
     base *= .6 + .8 * g2.g;
     tilt += (vec3(g2.g, g2.b, g2.r) - .5) * .7;
   }
-  if (kind == 9.) {
-    // House windows: dark glass by day, some of them lit once the sun is low.
+  if (kind > 8.5) {
+    // House windows and street lamps: off by day, and only on where there is power.
     vec3 cell = floor(vOP * .45);
     float lit = step(.42, fract(sin(dot(cell, vec3(12.99, 78.23, 37.7))) * 43758.5453));
     float pd = distance(vAirPos.xz, uPower.xy);
-    float on = pd > uPower.w ? 1. : 1. - smoothstep(uPower.z - 90., uPower.z, pd + 60. * fract(cell.x * .37 + cell.z * .71));
-    totalEmissiveRadiance += vec3(1., .5, .17) * lit * on * uDark * uDark * 2.2;
+    float on = pd > uPower.w ? 1. : 1. - smoothstep(uPower.z - 90., uPower.z, pd + (kind == 9. ? 60. * fract(cell.x * .37 + cell.z * .71) : 0.));
+    totalEmissiveRadiance += on * (kind == 9. ? vec3(1., .5, .17) * lit * uDark * uDark * 2.2 : base * 9. * smoothstep(0., .06, uDark));
   }
   // Paint fails at random and rusts.
   float rust = smoothstep(.63, .74, g2.r * .55 + g1.g * .3 + g2.b * .15 + (wear - .5) * .22) * step(.31, wear) * step(kind, 2.5) * step(kind + sRough, 2.9);

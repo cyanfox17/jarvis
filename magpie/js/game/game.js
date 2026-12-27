@@ -96,6 +96,8 @@ export class Game {
     c.noHook = false;
     c.crew = [];
     c.ramp = c.rampTarget = 0;
+    c.envRef = this.world.env;
+    c.returned = false;
     c.model.group.visible = true;
     c.flight.reset();
     c.flight.engineOk.fill(1);
@@ -364,6 +366,8 @@ export class Game {
     this.watch(T);
     if (this.over) this.over.t += dt;
     for (const t of this.tips) t.t += dt;
+    // Once in the seat, lessons about the line are over
+    if (this.player.state === 'seat' && ['reel', 'hook'].includes(this.tips[0]?.action)) this.tips.shift();
     if (this.tips[0] && ((this.tips[0].until() && this.tips[0].t > 0.4 + this.tips[0].hold) || this.tips[0].t > 26)) this.tips.shift();
   }
   tick(h, input, ctl) {

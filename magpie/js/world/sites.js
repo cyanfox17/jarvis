@@ -8,7 +8,7 @@ import { LAMP } from '../gfx/lamps.js';
 import { hangar, tower, mast } from './harbour.js';
 import { BRIDGE, GORGE, STACKS, STRIPS, TOWNS, LIGHTHOUSES, KNOLLS, bearing } from './layout.js';
 
-const WARM = [4.2, 2.6, 1.3], RED = [5, 0.45, 0.2], WHITE = [4, 3.7, 3.2], GREEN = [0.5, 4.2, 1.6];
+const WARM = [4.2, 2.6, 1.3], RED = [5, 0.45, 0.2], WHITE = [4, 3.7, 3.2], GREEN = [0.5, 4.2, 1.6], STREET = { kind: LAMP.street };
 
 /** Same lava flows as the cliffs, with bird lime on the ledges, weed at the tide line, turf on top. */
 export function rockMaterial(rock) {
@@ -191,8 +191,8 @@ function bridge(world, b) {
   for (let i = 0, x = x0 + 22; x < x1 - 10; x += 34, i++) {
     const s = i & 1 ? 1 : -1;
     b.use(0x3a3d3f, S.steel).tube([x, D, s * 4.1], [x, D + 6.4, s * 4.1], 0.09, 0.06, 6).beam([x, D + 6.4, s * 4.1], [x, D + 6.6, s * 2.7], 0.08);
-    b.use(0xffd9a0, S.lamp).box(x, D + 6.5, s * 2.7, 0.3, 0.12, 0.7);
-    b.glow(x, D + 6.4, s * 2.7, WARM, 1.3);
+    b.use(0xffd9a0, S.street).box(x, D + 6.5, s * 2.7, 0.3, 0.12, 0.7);
+    b.glow(x, D + 6.4, s * 2.7, WARM, 1.3, STREET);
   }
   // The painters' gantry: a cradle slung under the deck, right over the middle of the channel.
   const gy = world.bridge.gantry;
@@ -216,8 +216,8 @@ function bridge(world, b) {
     for (const x of [-22.4, -15.6]) b.tube([cx + x, gy, z1 + s * 0.08], [cx + x, D + 3.6, z1 + s * 0.08], 0.06, 0.06, 5).tube([cx + x, gy, s * 5.1], [cx + x, D - 2.4, s * 5.1], 0.06, 0.06, 5).beam([cx + x, D - 2.5, s * 4.6], [cx + x, D - 2.5, z1], 0.16);
   }
   b.use(0xc9822a, S.paint).box(cx + 15, gy + 0.55, 0.7, 1.4, 0.9, 0.9, { solid: true }).box(cx - 16, gy + 0.4, -0.8, 0.8, 0.6, 0.6, { solid: true });
-  b.use(0xffd9a0, S.lamp).box(cx - 21.6, gy + 1.5, 0, 0.3, 0.3, 0.3).box(cx + 21.6, gy + 1.5, 0, 0.3, 0.3, 0.3);
-  b.glow(cx - 21.6, gy + 1.5, 0, WARM, 1).glow(cx + 21.6, gy + 1.5, 0, WARM, 1);
+  b.use(0xffd9a0, S.street).box(cx - 21.6, gy + 1.5, 0, 0.3, 0.3, 0.3).box(cx + 21.6, gy + 1.5, 0, 0.3, 0.3, 0.3);
+  b.glow(cx - 21.6, gy + 1.5, 0, WARM, 1, STREET).glow(cx + 21.6, gy + 1.5, 0, WARM, 1, STREET);
   // Tunnel mouths
   for (const s of [-1, 1]) {
     const face = s < 0 ? ends[0] + 9 : ends[1] - 9, back = cliff(s, D + 14) + s * 5, c = (face + back) / 2, l = Math.abs(back - face);
@@ -464,8 +464,8 @@ function tent(b, u, v, len, hue, ry = 0) {
     for (let i = 0; i < n; i++) b.idx.push(...(s > 0 ? [c, rim[i], rim[i + 1]] : [c, rim[i + 1], rim[i]]));
   }
   b.use(0x3a3a34, S.cloth).box(0, 1.05, len / 2 + 0.03, 1.5, 2.1, 0.04);
-  b.use(0xffd9a0, S.lamp).box(0, 2.35, len / 2 + 0.1, 0.24, 0.12, 0.12);
-  b.glow(0, 2.3, len / 2 + 0.2, WARM, 0.8);
+  b.use(0xffd9a0, S.street).box(0, 2.35, len / 2 + 0.1, 0.24, 0.12, 0.12);
+  b.glow(0, 2.3, len / 2 + 0.2, WARM, 0.8, STREET);
   b.solid(0, 1.2, 0, 5, 2.6, len);
   b.pop();
 }
@@ -505,8 +505,8 @@ function camp(world, b, s, side, along, big) {
 }
 function mast2(b, x, z) {
   b.use(0x8b9092, S.steel).tube([x, 0, z], [x, 7, z], 0.08, 0.05, 6);
-  b.use(0xffe2b0, S.lamp).box(x, 7, z, 0.9, 0.16, 0.24);
-  b.glow(x, 6.9, z, WARM, 1.4);
+  b.use(0xffe2b0, S.street).box(x, 7, z, 0.9, 0.16, 0.24);
+  b.glow(x, 6.9, z, WARM, 1.4, STREET);
 }
 
 function hallam(world, b) {
@@ -532,8 +532,8 @@ function hallam(world, b) {
   b.use(0x10181c, S.pane);
   for (let f = 0; f < 3; f++) for (let i = 0; i < 12; i++) if (!(f === 0 && (i === 5 || i === 6))) b.box(-20.5 + i * 3.7, 2.2 + f * 3.3, 8.02, 2.2, 1.6, 0.1).box(-20.5 + i * 3.7, 2.2 + f * 3.3, -8.02, 2.2, 1.6, 0.1);
   b.use(0x2c6a78, S.paint).box(0, 3.4, 10.4, 9, 0.4, 5).box(-4.2, 1.6, 12.6, 0.24, 3.4, 0.24).box(4.2, 1.6, 12.6, 0.24, 3.4, 0.24);
-  b.use(0xffe9c8, S.lamp).box(0, 2, 8.1, 5.6, 2.8, 0.1);
-  b.glow(0, 2.4, 9, WARM, 2.6);
+  b.use(0xffe9c8, S.street).box(0, 2, 8.1, 5.6, 2.8, 0.1);
+  b.glow(0, 2.4, 9, WARM, 2.6, STREET);
   b.pop();
   const v1 = at(-240, -300), v2 = at(-180, -296);
   van(b, v1[0], y, v1[1], ry + 0.4, 0xd9d6cb);

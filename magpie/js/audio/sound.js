@@ -4,6 +4,7 @@ import { RATE, renderAll } from './synth.js';
 import { Score } from './score.js';
 
 const REF = { pelican: 13, heron: 24, gannet: 28 }, LOUD = { pelican: 0.55, heron: 0.8, gannet: 0.95 };
+const BAND = 0.74; // the band sits a little under the engines and the wind
 const _d = new V3(), _r = new V3(), _u = new V3(), _v = new V3();
 
 export class Sound {
@@ -37,12 +38,21 @@ export class Sound {
       lim.attack.value = 0.002;
       lim.release.value = 0.2;
       lim.connect(c.destination);
-      this.master = gain(this.muted ? 0 : this.volume, lim);
+      // Nothing below what a speaker can play, and less boom from the band than from the engines
+      const eq = (type, hz, db, to) => {
+        const f = c.createBiquadFilter();
+        f.type = type;
+        f.frequency.value = hz;
+        f.gain.value = db;
+        f.connect(to);
+        return f;
+      };
+      this.master = gain(this.muted ? 0 : this.volume, eq('highpass', 30, 0, lim));
       this.world = gain(1, this.master); // everything that slows down or muffles with the action
       this.bed = gain(0.9, this.world);
       this.shots = gain(1, this.world);
       this.desk = gain(1, this.master); // radio and interface
-      this.band = gain(this.music, this.master);
+      this.band = gain(this.music * BAND, eq('lowshelf', 110, -6, this.master));
       // Open-air echo: quick, dark, long
       const n = Math.round(RATE * 2.4), ir = c.createBuffer(2, n, RATE);
       for (let ch = 0; ch < 2; ch++) {
@@ -85,7 +95,7 @@ export class Sound {
   }
   setMusic(v) {
     this.music = v;
-    if (this.band) this.band.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1);
+    if (this.band) this.band.gain.setTargetAtTime(v * BAND, this.ctx.currentTime, 0.1);
   }
   /** The world goes quiet when paused; music stays. */
   hush(on) {

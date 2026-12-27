@@ -271,7 +271,7 @@ void main() {
 /** Weather and time of day. `sun` is [compass bearing, elevation] in degrees. */
 export const MOODS = {
   dawn: { sun: [66, 7.5], mie: 1.15e-5, power: 22, haze: 5.2e-5, fall: 1 / 520, cover: 0.55, shade: 0.3, cirrus: 0.9, exposure: 1.0, clouds: 0.75, wind: 5 },
-  day: { sun: [192, 41], mie: 5e-6, power: 20, haze: 2.3e-5, fall: 1 / 1300, cover: 0.47, shade: 0.62, cirrus: 0.6, exposure: 0.76, clouds: 1, wind: 8 },
+  day: { sun: [212, 53], mie: 5e-6, power: 20, haze: 2.3e-5, fall: 1 / 1300, cover: 0.47, shade: 0.62, cirrus: 0.6, exposure: 1.08, clouds: 1, wind: 8 },
   dusk: { sun: [262, 3.4], mie: 7e-6, power: 22, haze: 2.8e-5, fall: 1 / 900, cover: 0.5, shade: 0.3, cirrus: 0.95, exposure: 1.25, clouds: 1, wind: 10 },
   night: { sun: [266, -5.5], mie: 6e-6, power: 22, haze: 2.4e-5, fall: 1 / 900, cover: 0.5, shade: 0, cirrus: 0.5, exposure: 2.6, clouds: 0.8, wind: 7, stars: 1 },
 };

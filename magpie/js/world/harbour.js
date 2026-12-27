@@ -1,4 +1,5 @@
 // Merrow: a container quay with an airstrip behind it. Dray's people run it now.
+import { LAMP } from '../gfx/lamps.js';
 import { THREE, V3, Q4, DEG, lerp } from '../core/math.js';
 import { mulberry } from '../core/noise.js';
 import { Build, S, surfaceMaterial } from '../gfx/build.js';
@@ -59,8 +60,8 @@ function crane(b, x, z, hue, trolley) {
   // Red obstruction lights
   b.use(0xff2a14, S.lamp).ball(gauge - 5, H + 25, 0, 0.35, 8).ball(57.8, H + 3.7, 0, 0.3, 8);
   b.glow(gauge - 5, H + 25, 0, [5, 0.5, 0.2], 1.1).glow(57.8, H + 3.7, 0, [5, 0.5, 0.2], 1.0);
-  b.use(0xffe2b0, S.lamp);
-  for (const lx of [-8, 8, 26, 44]) b.box(lx, H + 0.9, -3.8, 0.8, 0.18, 0.5).glow(lx, H + 0.6, -3.8, [4, 2.9, 1.7], 1.3);
+  b.use(0xffe2b0, S.street);
+  for (const lx of [-8, 8, 26, 44]) b.box(lx, H + 0.9, -3.8, 0.8, 0.18, 0.5).glow(lx, H + 0.6, -3.8, [4, 2.9, 1.7], 1.3, { kind: LAMP.street });
   b.pop();
 }
 
@@ -98,9 +99,9 @@ export function mast(b, x, z, h = 32) {
   b.push(x, Y, z);
   b.use(0x8b9092, S.steel).tube([0, 0, 0], [0, h, 0], 0.42, 0.2, 10, { solid: true });
   b.use(0x3a3d3f, S.steel).box(0, h, 0, 3.4, 0.3, 3.4, { solid: true });
-  b.use(0xffd9a0, S.lamp);
+  b.use(0xffd9a0, S.street);
   for (const [a, c] of [[1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]]) b.box(a, h - 0.35, c, c ? 2.6 : 0.3, 0.5, c ? 0.3 : 2.6);
-  b.glow(0, h - 0.5, 0, [5, 3.4, 1.9], 2.2);
+  b.glow(0, h - 0.5, 0, [5, 3.4, 1.9], 2.2, { kind: LAMP.street });
   b.pop();
 }
 

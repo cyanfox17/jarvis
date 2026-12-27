@@ -460,7 +460,8 @@ export function makeGannet({ stolen = true } = {}) {
     b.use(skin, S.skin).loft([ring(-4.9, 0.94), ring(-4.75, 1), ring(-3.6, 1.06), ring(-1.6, 1), ring(-0.4, 0.8)]);
     b.use(0x9ea3a5, S.bare).loft([ring(-4.7, 0.86), ring(-4.94, 0.92), ring(-4.88, 0.98), ring(-4.7, 1.012)], { flip: false });
     b.use(0x0c0d0e, S.dark).loft([ring(-4.7, 0.87), ring(-3.9, 0.84), ring(-3.88, 0.02)], { flip: true });
-    b.use(0x55595b, S.steel).loft([ring(-0.4, 0.62), ring(0.7, 0.4), ring(1.5, 0.06)]);
+    b.use(0x0c0d0e, S.dark).loft([ring(-0.5, 0.79), ring(-0.62, 0.66), ring(-0.62, 0.5)]);
+    b.use(0x55595b, S.steel).loft([ring(-0.75, 0.6), ring(-0.4, 0.62), ring(0.7, 0.4), ring(1.5, 0.06)]);
     for (let k = 0; k < 18; k++) {
       const a = (k / 18) * 6.2832;
       b.beam([x + Math.cos(a) * 0.3, y - 1.35 + Math.sin(a) * 0.3, z - 3.92], [x + Math.cos(a + 0.12) * 1.06, y - 1.35 + Math.sin(a + 0.12) * 1.06, z - 3.92], 0.2, 0.03);

@@ -118,6 +118,7 @@ export class Hud {
     const r = playing || cine ? G.radio : null;
     show(e.radio, !!r);
     this.el.low.classList.toggle('up', seat && !!cockpit && !cine);
+    this.el.low.classList.toggle('fly', seat && !cine);
     if (r) {
       put(e.radioWho, r.who);
       put(e.radioText, r.text);
@@ -130,7 +131,7 @@ export class Hud {
       if (w.t <= 0) G.warning = null;
     }
     if (live && !cine && this.quiet <= 0) {
-      if (w && !(tip?.action === 'reel')) line = { action: 'reel', text: w.text + ': hold on', hot: true };
+      if (w && !(tip?.action === 'reel')) line = { action: 'reel', text: w.text, hot: true };
       else if (G.alerts.MISSILE && G.flareStock > 0 && G.warn > 0.3) line = { action: 'flare', text: `Flares, ${G.flareStock} left`, hot: true };
       else if (pr && !(pr.leave && tip)) line = pr;
       else if (tip && tip.t > 0.25) line = tip;
@@ -263,7 +264,7 @@ export class Hud {
     if (cockpit) return;
 
     // Tapes
-    const edge = small ? 14 : Math.max(28, this.w * 0.5 - Math.min(430, this.w * 0.33)), H = small ? 0 : Math.min(230, this.h * 0.32), y0 = small ? this.h * 0.3 : cy;
+    const edge = small ? 14 : Math.max(28, this.w * 0.5 - Math.min(430, this.w * 0.33)), H = small ? 0 : Math.min(230, this.h * 0.32), y0 = small ? this.h * (this.h > this.w ? 0.37 : 0.3) : cy;
     const vref = G.pathGuide ? (G.pathGuide.glide ? 80 : sp.vapp) : 0;
     const vs = f.vel.y, gnd = Math.max(0, craft.pos.y - G.world.ground(craft.pos.x, craft.pos.z) + sp.gear[1][1]);
     this.tape({ x: edge, y: y0, h: H, side: 1, v: f.speed, unit: 'm/s', per: 3.4, step: 10, bug: vref, low: f.vs, k });
@@ -449,16 +450,19 @@ export class Hud {
 
   // ---------------------------------------------------------------- objective markers
   markers(G, p, seat) {
-    const list = G.marks.slice();
+    const list = G.marks.slice(), said = [];
     if (G.goalMark) list.push(G.goalMark);
     for (const m of list) {
       const at = typeof m.at === 'function' ? m.at() : m.at;
       if (!at) continue;
-      const d = at.distanceTo(p.pos), k = this.k * (m.kind === 'drop' ? 1 : smooth(3, 9, d));
+      const d = at.distanceTo(p.pos);
+      let k = this.k * (m.kind === 'drop' ? 1 : smooth(3, 9, d));
+      // Close in, the runway itself is the mark
+      if (seat && G.strip && m === G.goalMark) k *= p.base.flight.onGround ? 0 : smooth(500, 1300, d);
       if (k < 0.03) continue;
       const lift = m.kind === 'drop' ? 14 : seat ? 0 : d > 40 ? 0 : 0.6;
       const front = this.at(_q.copy(at).setY(at.y + lift), _o), c = this.c;
-      const mx = 46, top = 92, bot = this.small ? 190 : 120;
+      const mx = 46, top = Math.min(92, this.h * 0.16), bot = Math.min(this.small ? 190 : 120, this.h * 0.24);
       const inside = front && _o.x > mx && _o.x < this.w - mx && _o.y > top && _o.y < this.h - bot;
       const far = d > 1500 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
       if (inside) {
@@ -475,7 +479,11 @@ export class Hud {
         c.fill();
         c.globalAlpha = 1;
         const name = m.label || '';
-        this.text(name ? `${name}  ${far}` : far, _o.x, _o.y - 19, { size: 13, a: k * 0.95, bold: !!name });
+        // Marks in a line share a direction: stack their names instead of printing one on another
+        let ty = _o.y - 19;
+        while (said.some(([x, y]) => Math.abs(x - _o.x) < 110 && Math.abs(y - ty) < 17)) ty -= 17;
+        said.push([_o.x, ty]);
+        this.text(name ? `${name}  ${far}` : far, _o.x, ty, { size: 13, a: k * 0.95, bold: !!name });
       } else {
         // Off the picture: an arrow at the edge
         const cx = this.w / 2, cy = this.h / 2;

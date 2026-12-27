@@ -296,7 +296,7 @@ async function start(hot = {}) {
     const p = (state.progress[mission.id] ||= {});
     Object.assign(p, { done: true, at: null, stars: Math.max(p.stars || 0, r.stars), time: Math.min(p.time || 1e9, r.tally.time) });
     save();
-    const m = mission, shot = outroShot(game, m.id);
+    const m = mission, shot = outroShot(game, m.id, () => camera.aspect);
     mode = 'result';
     drop();
     rig.cockpit = false;
@@ -355,7 +355,10 @@ async function start(hot = {}) {
     const playing = mode === 'play' || mode === 'intro';
     if (mode === 'intro') {
       cineEnd -= real;
-      if (cineEnd <= 0 || k.jump || k.hook || k.act || k.ok) begin();
+      if (cineEnd <= 0 || k.jump || k.hook || k.act || k.ok) {
+        begin();
+        input.pressed = {}; // the key that skipped the opening should not also jump
+      }
     }
     if (mode === 'play') {
       if (k.camera && player.state === 'seat') {
@@ -378,13 +381,18 @@ async function start(hot = {}) {
       }
       if (retryAt && o.t >= retryAt) again();
     }
+    rig.landing = !!(game.pathGuide || (game.strip && player.state === 'seat' && player.base.flight.onGround && player.base.speed > 4));
     rig.update(real, player, mode === 'play' ? input : IDLE);
     show.update(real * game.scale, real);
     hud.mist = show.mist;
     hud.update(real, { game, camera, rig, playing, cine: mode === 'intro' });
     touch.update(game, mode === 'play' && !game.over);
     conduct();
-    sound.update(real, { game, camera, rig, scale: game.scale, playing });
+    try {
+      sound.update(real, { game, camera, rig, scale: game.scale, playing });
+    } catch (e) {
+      if (!sound.broken) console.warn('Sound stopped:', (sound.broken = e)); // never let it stop the game
+    }
     stage.render(air.exposure, real);
     if (++frames > 90) stage.tune(ms);
     if (stage.slow > 2 && state.settings.picture === 'auto' && tier !== 'low') retier(tier === 'high' ? 'medium' : 'low');

@@ -7,7 +7,7 @@ import { AIR_GLSL, U } from './air.js';
 const VERT = /* glsl */ `
 attribute vec3 aPos, aCol, aDir; attribute vec4 aOpt;
 varying vec2 vUv; varying vec3 vC, vP;
-uniform float uTime, uGain; uniform vec4 uPower;
+uniform float uTime, uGain, uDark; uniform vec4 uPower;
 void main() {
   vec3 pos = aPos;
   float kind = floor(aOpt.y + .5), k = 1.;
@@ -26,12 +26,13 @@ void main() {
     float a = uTime * aOpt.w + aOpt.z;
     k = .03 + 9. * pow(max(0., dot(normalize(-F.xz), vec2(cos(a), sin(a)))), 260.);
   }
+  else if (kind == 6.) k = smoothstep(0., .06, uDark);                         // street lamp: off by day
   if (kind != 4. && kind != 5.) {
     float pd = distance(pos.xz, uPower.xy);
     if (pd < uPower.w) k *= 1. - smoothstep(uPower.z - 40., uPower.z, pd);
   }
-  float px = d * .0011, w = max(aOpt.x, px);
-  vC *= k * uGain * min(1., aOpt.x / px + .16);
+  float px = d * (kind == 4. ? .0017 : .0011), w = max(aOpt.x, px);
+  vC *= k * uGain * min(1., aOpt.x / px + (kind == 4. ? .5 : .16));
   w *= kind == 5. ? 1. + min(k, 5.) : 1.;
   vec3 R = normalize(cross(F, vec3(0., 1., 0.))), Up = cross(R, F);
   vUv = position.xy; vP = pos;
@@ -50,7 +51,7 @@ void main() {
   gl_FragColor = vec4(vC * g * exp(-od * .8), 1.);
 }`;
 
-export const LAMP = { steady: 0, strobe: 1, aimed: 2, papi: 3, lantern: 4, beam: 5 };
+export const LAMP = { steady: 0, strobe: 1, aimed: 2, papi: 3, lantern: 4, beam: 5, street: 6 };
 
 export class Lamps {
   constructor(scene, max = 900) {

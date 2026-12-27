@@ -168,13 +168,13 @@ function crowd(world) {
   cans.frustumCulled = false;
   world.scene.add(cans);
   rowMeshes.push(cans);
-  const lamps = world.lanternRows.map((p) => world.lamps.add(p.x - Math.sin(p.face) * 0.36, p.y + 1.02, p.z - Math.cos(p.face) * 0.36, [0, 0, 0], 1.05, { kind: 4, phase: p.k * 1.7 }));
+  const lamps = world.lanternRows.map((p) => world.lamps.add(p.x - Math.sin(p.face) * 0.36, p.y + 1.02, p.z - Math.cos(p.face) * 0.36, [0, 0, 0], 1.3, { kind: 4, phase: p.k * 1.7 }));
   // Warm light each lantern throws on the grass
   const pg = new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2);
   const pools = new THREE.InstancedMesh(pg, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: U,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 vUv; uniform float uDark; void main() { float r = dot(vUv, vUv); gl_FragColor = vec4(vec3(.16, .078, .022) * uDark * pow(max(0., 1. - r), 2.2), 1.); }',
+    fragmentShader: 'varying vec2 vUv; uniform float uDark; void main() { float r = dot(vUv, vUv); gl_FragColor = vec4(vec3(.3, .145, .04) * uDark * pow(max(0., 1. - r), 2.2), 1.); }',
   }), world.lanternRows.length);
   pools.material.onBeforeCompile = () => {};
   world.lanternRows.forEach((p, i) => pools.setMatrixAt(i, m.makeTranslation(p.x - Math.sin(p.face) * 0.5, p.y + 0.06, p.z - Math.cos(p.face) * 0.5)));
@@ -189,7 +189,7 @@ function crowd(world) {
     pools.count = Math.max(1, Math.min(lit, world.lanternRows.length));
     world.lanternRows.forEach((p, i) => {
       const on = show && i < lit ? 1 : 0;
-      world.lamps.move(lamps[i], at.set(p.x - Math.sin(p.face) * 0.36, p.y + 1.02, p.z - Math.cos(p.face) * 0.36), [5.2 * on, 2.7 * on, 0.9 * on]);
+      world.lamps.move(lamps[i], at.set(p.x - Math.sin(p.face) * 0.36, p.y + 1.02, p.z - Math.cos(p.face) * 0.36), [8.5 * on, 4.3 * on, 1.35 * on]);
     });
   };
   world.lanterns(false);

@@ -101,7 +101,6 @@ export const harbour = {
   setup(G, at) {
     const p = G.player, c = (this.plane = G.spawn('pelican')), w = G.world;
     w.wind.set(-3, 0, 1.5);
-    c.envRef = w.env;
     G.key = c;
     const pads = [[-3300, 4760], [-3352, 4680], [-3304, 4520], [-3420, 4330]];
     if (at === 'yard' || at === 'boom') {
@@ -201,7 +200,7 @@ export const harbour = {
     G.say('Magpie', 'Funny. I was about to say that.');
     G.goal('Throw him off', () => g.pos, 'Crewman');
     G.teach('act', 'Punch. The third blow lands hardest', () => g.hp < 2 || !g.alive);
-    G.run(rough(G, c, 9, 0.75, 'He is banking'));
+    G.run(rough(G, c, 9, 0.75, 'He is banking: hold on'));
     yield () => {
       if (p.base !== c && p.hook.craft !== c && p.pos.distanceTo(c.pos) > 260) G.lose('You fell off the Pelican');
       return !g.alive || G.over;
@@ -289,7 +288,6 @@ export const storr = {
   setup(G, at) {
     const p = G.player, w = G.world, c = (this.plane = G.spawn('heron')), B = w.bridge;
     w.wind.set(2.5, 0, 2);
-    c.envRef = w.env;
     G.key = c;
     c.ramp = c.rampTarget = 1;
     c.pilot.floor = 40;
@@ -315,7 +313,7 @@ export const storr = {
   },
 
   *bridge(G) {
-    const p = G.player, B = G.world.bridge, spot = new V3(B.x - 8, B.gantry + 1, 0);
+    const p = G.player, B = G.world.bridge, spot = new V3(B.x + 1, B.gantry + 1, 0);
     G.goal('Get down to the painters’ gantry under the bridge', spot, 'Gantry');
     yield 1;
     G.say('Odile', 'The Heron comes down the gorge at a quarter past. Low, slow, and with the ramp open.');
@@ -324,11 +322,15 @@ export const storr = {
     G.teach('move', 'Follow the deck. Dray has people on it', () => p.pos.x > B.x0 + 60);
     G.teach('jump', 'Over the side: scaffolding leads down', () => p.pos.y < B.deck - 3);
     const start = G.world.time;
-    let warned = 0;
+    let warned = 0, down = false;
     yield () => {
       const t = G.world.time - start;
       if (t > 120 && !warned) (warned = 1), G.say('Odile', 'I have it on the scope. Wherever you are, be under that bridge.');
-      return near(p.pos, spot, 13) || (p.pos.y < B.deck - 4 && Math.abs(p.pos.x - B.x) < 30 && p.state === 'ground') || t > 165;
+      if (!down && p.pos.y < B.gantry + 4 && p.state === 'ground') {
+        down = true;
+        G.goal('Walk out to the middle of the gantry', spot, 'Middle');
+      }
+      return (Math.abs(p.pos.x - spot.x) < 7 && Math.abs(p.pos.y - spot.y) < 4 && p.state === 'ground') || t > 165;
     };
   },
 
@@ -519,14 +521,12 @@ export const lanterns = {
   setup(G, at) {
     const p = G.player, w = G.world, c = (this.plane = G.spawn('gannet'));
     w.wind.set(1, 0, -1);
-    c.envRef = w.env;
     G.key = c;
     c.pilot.floor = 60;
     G.dark = false;
     w.lanterns?.(false);
     if (at === 'jump') {
       const t = (this.taxi = G.spawn('pelican', { stolen: false }));
-      t.envRef = w.env;
       t.noHook = true;
       airborne(t, new V3(...leg(0, 0)), 285, 66, [leg(5200, 0)]);
       t.pilot.want = 66;
@@ -598,7 +598,7 @@ export const lanterns = {
       const g = G.guard({ base: c, p: new V3(x, 3.9, z), yaw: Math.PI, armed, hp: 3 });
       g.go('emerge');
     }
-    G.run(rough(G, c, 11, 0.95, 'Hold on'));
+    G.run(rough(G, c, 11, 0.95, 'She is rolling: hold on'));
     const fell = () => {
       if (p.base !== c && p.hook.craft !== c && p.pos.distanceTo(c.pos) > 300) G.lose('You fell from the Gannet');
       return !!G.over;
@@ -621,7 +621,7 @@ export const lanterns = {
     G.say('Dray', 'Do you know what a generator is worth, on an island with no lights?');
     G.say('Magpie', 'About one hospital.');
     G.teach('act', 'He blocks. Hit him after he swings, or pull him with the hook', () => d.hp < 6);
-    if (!this.shaking) G.run(rough(G, c, 12, 0.9, 'Hold on'));
+    if (!this.shaking) G.run(rough(G, c, 12, 0.9, 'She is rolling: hold on'));
     yield () => {
       if (p.base !== c && p.hook.craft !== c && p.pos.distanceTo(c.pos) > 300) G.lose('You fell from the Gannet');
       return !d.alive || G.over;
@@ -754,7 +754,6 @@ export const roam = {
     G.key = null;
     for (const [k, l] of Object.entries(LOOPS)) {
       const c = G.spawn(l.kind), i = 0;
-      c.envRef = w.env;
       c.tag = k;
       const a = l.pts[i], b = l.pts[i + 1];
       if (l.kind === 'heron') c.ramp = c.rampTarget = 1;
@@ -812,7 +811,6 @@ export const title = {
   setup(G) {
     const c = (this.plane = G.spawn('pelican')), l = LOOPS.coast;
     G.world.wind.set(-2, 0, 1);
-    c.envRef = G.world.env;
     airborne(c, new V3(-3500, 96, 3300), 2, 54, [[-3470, 92, 2500], [-3490, 90, 1600], [-3490, 110, 700], ...l.pts.slice(2), l.pts[0]], { loop: true });
     c.pilot.want = 54;
     c.pilot.shake = 0.12;

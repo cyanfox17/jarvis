@@ -19,6 +19,8 @@ export class Rig {
     this.orbit = { yaw: 0, pitch: 0, idle: 9 };
     this.q = new Q4();
     this.cockpit = false;
+    this.landing = false; // set when there is a runway to look at
+    this.lift = 0;
     this.cine = null;
     this.step = 0;
     this.reduced = false;
@@ -185,13 +187,16 @@ export class Rig {
       this.quatReady = true;
     }
     this.quat.slerp(_q, 1 - Math.exp(-3.4 * dt));
-    _e2.set(o.pitch - 0.075, o.yaw, 0, 'YXZ');
+    // Coming in to land, look over the tail so the runway stays in sight
+    const down = this.landing || f.flapTarget > 0.3 ? 1 : 0;
+    this.lift = damp(this.lift, down, 1.1, dt);
+    _e2.set(o.pitch - 0.075 - 0.135 * this.lift, o.yaw, 0, 'YXZ');
     _q2.copy(this.quat).multiply(_q.setFromEuler(_e2));
     const dist = size * 1.72 + 5 + clamp((f.thrust || 0) / (f.spec.mass * 9.8)) * size * 0.3 + (this.world.flyZoom || 0);
     this.dist = damp(this.dist, dist, 2.4, dt);
     _d.set(0, 0, 1).applyQuaternion(_q2);
     _u.set(0, 1, 0).applyQuaternion(_q2);
-    const pivot = _p.copy(craft.pos).addScaledVector(_u, size * 0.24);
+    const pivot = _p.copy(craft.pos).addScaledVector(_u, size * (0.24 + 0.1 * this.lift));
     this.pos.copy(pivot).addScaledVector(_d, this.dist);
     const g = this.world.ground(this.pos.x, this.pos.z) + 1.4;
     if (this.pos.y < g) this.pos.y = g;

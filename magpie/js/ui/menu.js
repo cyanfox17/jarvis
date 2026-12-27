@@ -90,7 +90,8 @@ export class Menu {
       el('span', { class: 'cargo' }, m.cargo),
       pen && el('span', { class: 'pen' }, pen),
     ];
-    return button ? el('button', { class: 'strip', onclick: () => this.show('brief', m) }, ...kids) : el('div', { class: 'strip' }, ...kids);
+    const cls = pen ? 'strip signed' : 'strip';
+    return button ? el('button', { class: cls, onclick: () => this.show('brief', m) }, ...kids) : el('div', { class: cls }, ...kids);
   }
   penFor(m) {
     const p = this.state.progress[m.id];
@@ -134,7 +135,7 @@ export class Menu {
     const o = this.state.free;
     return el('section', { class: 'screen' },
       el('h2', {}, 'Free flight'),
-      el('p', { class: 'lead' }, 'Three stolen aircraft are out there on their rounds. Take one mid-air and land it, or just fly.'),
+      el('p', { class: 'lead' }, 'Three stolen aircraft are out there on their rounds. Take one in flight and bring it down, or just fly.'),
       this.picker('craft', 'Aircraft', CRAFT, o.craft, (v) => (o.craft = v)),
       this.picker('place', 'Island', Object.entries(PLACES).map(([k, p]) => [k, p.name]), o.place, (v) => (o.place = v)),
       this.picker('start', 'Start', STARTS, o.start, (v) => (o.start = v)),
