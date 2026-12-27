@@ -28,12 +28,16 @@ export class Terrain {
       buf.set(p, o);
       o += p.length;
     }
-    const png = await decodePNG(buf.buffer);
-    const t = new Terrain();
+    const t = await Terrain.parse(buf.buffer);
+    t.ground = await new THREE.TextureLoader().loadAsync(base + 'ground.png');
+    return t;
+  }
+  /** Heights only: all the simulation needs. */
+  static async parse(buffer) {
+    const png = await decodePNG(buffer), t = new Terrain();
     const { min, max } = HEIGHT_MAP, k = (max - min) / 65535;
     const h = (t.h = new Float32Array(N * N));
     for (let i = 0; i < h.length; i++) h[i] = png.data[i] * k + min;
-    t.ground = await new THREE.TextureLoader().loadAsync(base + 'ground.png');
     return t;
   }
 
