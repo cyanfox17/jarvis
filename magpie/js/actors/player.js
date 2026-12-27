@@ -615,6 +615,28 @@ export class Player {
     }
     return Math.min(d * 0.97, Math.max(9, at.y - high - 5));
   }
+  /** Puts the hero straight onto a line below an aircraft (checkpoints, title scene). */
+  hang(craft, index, len, below = 0.8) {
+    const h = this.hook;
+    this.base = null;
+    this.climbing = this.blow = null;
+    h.craft = craft;
+    h.index = index;
+    h.guard = h.solid = null;
+    h.lp.copy(craft.model.hooks[index].p);
+    h.state = 'set';
+    h.t = 1;
+    h.len = h.dist = h.want = len;
+    h.catch = false;
+    this.anchor();
+    h.tip.copy(h.at);
+    craft.dirToWorld(_a.set(0, -below, 1).normalize(), _a);
+    this.p.copy(h.at).addScaledVector(_a, len);
+    this.v.copy(craft.vel);
+    this.yaw = this.camYaw = headingYaw(craft.q);
+    this.toWorld();
+    this.go('line');
+  }
   toLine() {
     if (this.base && this.base !== this.hook.craft) this.detach();
     if (this.base && this.hook.craft === this.base) {

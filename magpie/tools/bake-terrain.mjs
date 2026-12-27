@@ -4,7 +4,7 @@
 // Run: node tools/bake-terrain.mjs [previewDir] [--quick]
 import { writeFileSync } from 'node:fs';
 import { makeNoise, mulberry } from '../js/core/noise.js';
-import { WORLD, HEIGHT_MAP, PADS, GORGE, FLOODED, KNOLLS, STACKS, CUTS, STRIPS, bearing } from '../js/world/layout.js';
+import { WORLD, HEIGHT_MAP, PADS, GORGE, FLOODED, KNOLLS, NOTCH, STACKS, CUTS, STRIPS, bearing } from '../js/world/layout.js';
 import { encodePNG } from './png-write.mjs';
 
 // --quick skips most of the erosion: enough to check a layout change in a few seconds.
@@ -339,6 +339,7 @@ for (let pass = 0; pass < 6; pass++) {
 // Sea floor falls away quickly so the shoreline stays crisp from the air.
 for (let k = 0; k < H.length; k++) if (H[k] < 0) H[k] = Math.max(-46, H[k] * 1.6);
 
+carveNotch();
 carveFlooded();
 applyPads();
 addStacks();
@@ -358,6 +359,23 @@ function clearApproaches() {
       const ease = along < 0 ? smooth(2400, 4200, past) : smooth(500, 2300, past);
       return lerp(limit + over * 0.06, h, ease);
     });
+  }
+}
+
+/** The gap in Ansa's western ridge: rough walls, a low saddle. */
+function carveNotch() {
+  const { ax, az, bx, bz, floor, half: hw, shoulder } = NOTCH, lx = bx - ax, lz = bz - az, L2 = lx * lx + lz * lz;
+  for (let j = 0; j < N; j++) {
+    const z = -half + (j + 0.5) * cell;
+    if (z < Math.min(az, bz) - 900 || z > Math.max(az, bz) + 900) continue;
+    for (let i = 0; i < N; i++) {
+      const x = -half + (i + 0.5) * cell, k = idx(i, j);
+      const t = clamp(((x - ax) * lx + (z - az) * lz) / L2);
+      const d = Math.hypot(x - ax - lx * t, z - az - lz * t) + 46 * n2(x / 210, z / 210) + 16 * n2(x / 70, z / 70);
+      if (d > hw + shoulder || H[k] < floor) continue;
+      const f = smooth(hw * 0.7, hw + shoulder, d), low = floor + 9 * n2(x / 120, z / 120) + 4 * n2(x / 45, z / 45);
+      H[k] = Math.min(H[k], lerp(low, Math.max(H[k], low), Math.pow(f, 1.35)));
+    }
   }
 }
 

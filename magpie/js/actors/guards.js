@@ -54,6 +54,14 @@ export class Guard {
     if (this.state === 'thrown' || this.state === 'chute') return this.fall(dt);
     if (this.state === 'gone') return;
     const { p, v } = this, same = player.base === this.base, w = this.world;
+    if (this.state === 'emerge') {
+      // Up through a hatch
+      const k = smooth(0, 0.9, this.t);
+      p.copy(this.home).y += lerp(-1.7, 0.05, k);
+      v.set(0, 0, 0);
+      if (this.t > 1) this.alarm(player);
+      return this.sync();
+    }
     // Physics in the frame
     v.y -= GRAVITY * dt;
     if (this.state === 'down') {
@@ -64,7 +72,7 @@ export class Guard {
     }
     let wx = 0, wz = 0, top = 0;
     _d.subVectors(player.p, p);
-    const flat = Math.hypot(_d.x, _d.z), away = !same || player.health <= 0 || player.state === 'seat';
+    const flat = Math.hypot(_d.x, _d.z), away = !same || player.health <= 0 || player.state === 'seat' || _d.y * _d.y + flat * flat > 1800;
 
     // Can he see you?
     if (!away) {

@@ -210,7 +210,8 @@ export class CrewView {
   pose(g, b, dt) {
     const { fig, gun } = b, s = g.state, t = (b.t += dt);
     let rate = 12, aim = 0;
-    if (s === 'patrol' || s === 'wait') g.armed ? A.ready(fig, t, g.runV, g.phase) : g.runV > 0.4 ? A.run(fig, g.phase, g.runV) : A.idle(fig, t);
+    if (s === 'emerge') A.climb(fig, clamp(g.t));
+    else if (s === 'patrol' || s === 'wait') g.armed ? A.ready(fig, t, g.runV, g.phase) : g.runV > 0.4 ? A.run(fig, g.phase, g.runV) : A.idle(fig, t);
     else if (s === 'fight') {
       if (g.armed) (A.aim(fig, t, 0, g.runV, g.phase), (aim = 1));
       else if (g.runV > 0.6) (A.run(fig, g.phase, g.runV), fig.set({ lx: 0.05, ly: -0.14, lz: -0.27, rx: -0.03, ry: -0.16, rz: -0.22 }));

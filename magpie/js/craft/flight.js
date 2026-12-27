@@ -143,7 +143,10 @@ export class Flight {
     const cushion = 1 - Math.exp(-3.2 * ge - 0.28); // ground effect trims induced drag near the runway
     let CD = s.CD0 + s.k * CL * CL * cushion + s.flapCD * this.flaps + s.gearCD * this.gear + over * 0.95 * Math.sin(alpha) ** 2 + 0.6 * beta * beta;
     if (V > s.vne) CD += ((V - s.vne) / s.vne) * 0.5;
-    CL *= live;
+    // Lift dumpers: braking puts the weight on the wheels
+    this.dump = move(this.dump || 0, this.onGround && input.brake ? 1 : 0, dt * 1.6);
+    CL *= live * (1 - 0.7 * this.dump);
+    CD += 0.06 * this.dump;
     const CY = -0.75 * beta * live;
     _drag.copy(_vb).multiplyScalar(-1 / V);
     _lift.set(0, -_vb.z, _vb.y); // perpendicular to the airflow in the aircraft's plane of symmetry
@@ -156,7 +159,8 @@ export class Flight {
     for (let i = 0; i < this.spool.length; i++) {
       const p = this.spool[i], share = 1 / this.spool.length;
       const t = s.jet ? s.thrust * share * p * (1 - 0.0011 * Math.min(V, 250)) * (rho / 1.225) ** 0.7
-        : Math.min(s.static, (0.82 * s.power) / Math.max(20, V)) * share * p * (0.35 + 0.65 * (rho / 1.225)) - (this.engineOk[i] ? 0 : 0.012 * qd * s.S * share);
+        : Math.min(s.static, (0.82 * s.power) / Math.max(20, V)) * share * p * (0.35 + 0.65 * (rho / 1.225));
+      if (!this.engineOk[i]) thrust -= (s.jet ? 0.0085 : 0.0185) * qd * s.S * share; // a dead engine is only drag
       thrust += t;
       yawT += t * s.engines[i];
     }
@@ -174,7 +178,9 @@ export class Flight {
     const vf = clamp(V / (this.vs * 1.45), 0.25, 1);
     let rollRate = ail * s.rate[0] * vf;
     if (!ail && !input.raw && !this.onGround) rollRate = clamp(-bank * 0.75, -0.35, 0.35) * (Math.abs(bank) < 1.35 ? 1 : 1.4);
-    if (ail && !input.raw) {
+    // On its wheels, left and right steer; the wings are kept level.
+    if (this.onGround && !input.raw) rollRate = clamp(-bank * 3, -0.6, 0.6);
+    else if (ail && !input.raw) {
       // Ease off near a steep bank so nobody rolls over by accident.
       const lim = 68 * DEG;
       if (bank * ail > 0) rollRate *= smooth(lim, lim * 0.72, Math.abs(bank));
@@ -226,6 +232,17 @@ export class Flight {
     // Undercarriage
     this.wheels = 0;
     _T.set(0, 0, 0);
+    // Steering: a turn the tyres can hold, or the heading kept when nobody is steering
+    const span = s.gear[1][2] - s.gear[0][2], hand = input.yaw || input.roll || 0;
+    let turnWant = 0;
+    if (this.onGround && !input.raw) {
+      if (hand) (turnWant = -hand * Math.min((V * 0.9) / span, 2.7 / V)), (this.track = null);
+      else {
+        this.track ??= this.heading;
+        turnWant = clamp((((this.heading - this.track + 540) % 360) - 180) * DEG * 0.9, -0.1, 0.1);
+      }
+      My += (turnWant - this.w.y) * s.I[1] * 4 * smooth(0.5, 4, V);
+    } else this.track = null;
     if (this.gear > 0.9) {
       const kS = (m * G) / 0.55, cS = 2 * 0.55 * Math.sqrt(kS * m / 3) * 0.75;
       for (let i = 0; i < 3; i++) {
@@ -241,12 +258,12 @@ export class Flight {
         this.forward(_fd);
         _fd.y = 0;
         _fd.normalize();
-        if (!i) _fd.applyAxisAngle(_up, -(input.yaw || input.roll || 0) * lerp(0.75, 0.05, smooth(4, 38, V)));
+        if (!i) _fd.applyAxisAngle(_up, input.raw ? -hand * 0.05 : clamp(Math.atan((turnWant * span) / Math.max(1, V)), -0.75, 0.75));
         _sd.set(-_fd.z, 0, _fd.x);
         const vL = _wv.dot(_fd), vS = _wv.dot(_sd);
         const soft = env.soft ? env.soft(_p.x, _p.z) : 0;
         const fr = N * (s.roll + soft + (i ? (input.brake || 0) * 0.42 : 0));
-        _f.set(0, N, 0).addScaledVector(_fd, -fr * clamp(vL * 1.2, -1, 1)).addScaledVector(_sd, -clamp(vS * 0.9, -1, 1) * N * 0.75);
+        _f.set(0, N, 0).addScaledVector(_fd, -fr * clamp(vL * 1.2, -1, 1)).addScaledVector(_sd, -clamp(vS * 0.9, -1, 1) * N * 0.42); // skids before it tips
         _acc.addScaledVector(_f, 1 / m);
         _T.add(_wv.crossVectors(_r, _f));
       }

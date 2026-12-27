@@ -58,8 +58,9 @@ function crane(b, x, z, hue, trolley) {
   b.beam([-gauge - 1.1, 1, hw - 1.8], [-gauge - 1.1, H, hw - 1.8], 0.09);
   // Red obstruction lights
   b.use(0xff2a14, S.lamp).ball(gauge - 5, H + 25, 0, 0.35, 8).ball(57.8, H + 3.7, 0, 0.3, 8);
+  b.glow(gauge - 5, H + 25, 0, [5, 0.5, 0.2], 1.1).glow(57.8, H + 3.7, 0, [5, 0.5, 0.2], 1.0);
   b.use(0xffe2b0, S.lamp);
-  for (const lx of [-8, 8, 26, 44]) b.box(lx, H + 0.9, -3.8, 0.8, 0.18, 0.5);
+  for (const lx of [-8, 8, 26, 44]) b.box(lx, H + 0.9, -3.8, 0.8, 0.18, 0.5).glow(lx, H + 0.6, -3.8, [4, 2.9, 1.7], 1.3);
   b.pop();
 }
 
@@ -93,17 +94,18 @@ function loader(b) {
   b.pop();
 }
 
-function mast(b, x, z, h = 32) {
+export function mast(b, x, z, h = 32) {
   b.push(x, Y, z);
   b.use(0x8b9092, S.steel).tube([0, 0, 0], [0, h, 0], 0.42, 0.2, 10, { solid: true });
   b.use(0x3a3d3f, S.steel).box(0, h, 0, 3.4, 0.3, 3.4, { solid: true });
   b.use(0xffd9a0, S.lamp);
   for (const [a, c] of [[1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]]) b.box(a, h - 0.35, c, c ? 2.6 : 0.3, 0.5, c ? 0.3 : 2.6);
+  b.glow(0, h - 0.5, 0, [5, 3.4, 1.9], 2.2);
   b.pop();
 }
 
-function hangar(b, x, z, w, d, h, hue, open) {
-  b.push(x, Y, z);
+export function hangar(b, x, z, w, d, h, hue, open, y = Y, ry = 0) {
+  b.push(x, y, z, ry);
   const n = 14, arc = (r, y0) => Array.from({ length: n + 1 }, (_, i) => {
     const t = Math.PI * (i / n);
     return [Math.cos(t) * r, y0 + Math.sin(t) * (h - y0)];
@@ -142,8 +144,8 @@ function hangar(b, x, z, w, d, h, hue, open) {
   b.pop();
 }
 
-function tower(b, x, z) {
-  b.push(x, Y, z);
+export function tower(b, x, z, y = Y, ry = 0) {
+  b.push(x, y, z, ry);
   b.use(0xb9b5aa, S.concrete).box(0, 3, 0, 22, 6, 13, { solid: true });
   b.use(0x10181c, S.glass).box(0, 3.6, 6.55, 18, 1.5, 0.1).box(0, 3.6, -6.55, 18, 1.5, 0.1);
   b.use(0x3a3d3f, S.plain).box(0, 6.15, 0, 22.6, 0.4, 13.6);
@@ -163,7 +165,7 @@ function tower(b, x, z) {
   }
   b.use(0x8b9092, S.steel).tube([4, 27.3, 0], [4, 37, 0], 0.14, 0.05, 6, { solid: true });
   b.tube([1.5, 27.3, 2], [1.5, 31, 2], 0.06, 0.03, 6);
-  b.use(0xff2a14, S.lamp).ball(4, 37.1, 0, 0.3, 8);
+  b.use(0xff2a14, S.lamp).ball(4, 37.1, 0, 0.3, 8).glow(4, 37.1, 0, [5, 0.5, 0.2], 1);
   b.pop();
 }
 
@@ -197,6 +199,7 @@ function ship(b, x, z) {
 
 export function buildHarbour(world) {
   const { scene, solids } = world, rnd = mulberry(812), b = new Build(solids);
+  b.lamps = world.lamps;
   // Quay wall and deck
   b.use(0x8b8880, S.concrete);
   b.box(QUAY_X - 32, Y - 9.96, 4250, 64, 20, 2330, { solid: true });

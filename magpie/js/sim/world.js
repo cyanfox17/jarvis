@@ -16,6 +16,7 @@ export class World {
     this.time = 0;
     this.turbulence = 0.3;
     this.listeners = {};
+    this.brief = {};
     this.prompt = null;
     // What the flight model asks of the world
     this.env = { ground: (x, z) => this.ground(x, z), wind: this.gust, soft: (x, z) => this.soft?.(x, z) ?? 0 };
@@ -37,7 +38,13 @@ export class World {
     (this.listeners[type] ||= []).push(fn);
     return this;
   }
+  /** Listens until the next mission starts. */
+  on1(type, fn) {
+    (this.brief[type] ||= []).push(fn);
+    return this;
+  }
   emit(type, data) {
+    for (const fn of this.brief[type] || NONE) fn(data);
     for (const fn of this.listeners[type] || NONE) fn(data);
   }
   step(dt) {

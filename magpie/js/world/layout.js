@@ -42,20 +42,23 @@ export const CUTS = [{ x0: -3292, x1: -2700, z0: 3080, z1: 5420 }];
 /** Ansa's valley floor, under water since the storm: a line A-B with a flat bed. */
 export const FLOODED = { ax: 6500, az: 3350, bx: 4950, bz: 4550, floor: -1.7, half: 420, shoulder: 620 };
 
+/** A notch through the coastal ridge, so that aircraft can enter the valley from the west. */
+export const NOTCH = { ax: 3250, az: 4880, bx: 4650, bz: 4480, floor: 14, half: 120, shoulder: 430 };
+
 /** Dry ground left in the flood. The airdrop aims for these. */
 export const KNOLLS = [
   { name: 'the church', x: 5230, z: 4230, r: 62, y: 3.4 },
   { name: 'the school field', x: 5830, z: 3960, r: 66, y: 2.8 },
-  { name: 'the clinic', x: 6330, z: 3420, r: 60, y: 3.2 },
+  { name: 'the clinic', x: 6390, z: 3570, r: 60, y: 3.2 },
 ];
 
 /** Sea stacks: rock columns standing in the water. */
 export const STACKS = [
-  { x: -3050, z: 2480, r: 46, h: 104 },
-  { x: -2700, z: 2160, r: 38, h: 78 },
-  { x: -2960, z: 1700, r: 52, h: 128 },
-  { x: -2480, z: 1380, r: 34, h: 66 },
-  { x: -2820, z: 960, r: 44, h: 96 },
+  { x: -3290, z: 2760, r: 46, h: 104 },
+  { x: -3660, z: 2330, r: 38, h: 84 },
+  { x: -3330, z: 1880, r: 52, h: 128 },
+  { x: -3730, z: 1420, r: 36, h: 74 },
+  { x: -3390, z: 960, r: 46, h: 98 },
   { x: 4700, z: -3650, r: 50, h: 118 },
   { x: 4350, z: -3900, r: 34, h: 74 },
   { x: 7900, z: -5900, r: 55, h: 132 },

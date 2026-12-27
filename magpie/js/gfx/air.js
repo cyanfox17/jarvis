@@ -12,6 +12,7 @@ export const U = {
   uAir: { value: new THREE.Vector4(3.2e-5, 1 / 1100, 1, 1) }, // density, height falloff, haze gain, -
   uCloudSh: { value: new THREE.Vector4(1 / 5200, 0, 0, 0.5) }, // scale, drift x, drift z, strength
   uCover: { value: 0.5 },
+  uDark: { value: 0 }, // 0 by day, 1 at night: windows and lamps come on
 };
 
 export const LUT_W = 192, LUT_H = 128;
@@ -20,7 +21,7 @@ export const AIR_GLSL = /* glsl */ `
 uniform sampler2D uSkyLut, uShade, uNoise;
 uniform vec3 uSunDir;
 uniform vec4 uAir, uCloudSh;
-uniform float uTime, uCover;
+uniform float uTime, uCover, uDark;
 vec3 skyAt(vec3 rd) {
   float l = asin(clamp(rd.y, -1., 1.));
   float v = .5 + .5 * sign(l) * sqrt(abs(l) / 1.5707963);
@@ -349,6 +350,7 @@ export class Air {
     this.domeMat.uniforms.uCirrus.value = m.cirrus;
     U.uAir.value.set(m.haze, m.fall, 1, 1);
     U.uCover.value = m.cover;
+    U.uDark.value = clamp((9 - elevation) / 10);
     U.uCloudSh.value.w = m.shade;
 
     // After sunset the moon takes over as the directional light.
@@ -356,7 +358,7 @@ export class Air {
     const col = this.sunColor.clone();
     if (elevation < -0.5) {
       this.lightDir.set(-0.45, 0.62, 0.3).normalize();
-      col.set(0.05, 0.07, 0.11).multiplyScalar(clamp((-0.5 - elevation) / 4));
+      col.set(0.085, 0.115, 0.17).multiplyScalar(clamp((-0.5 - elevation) / 4));
     }
     for (const l of [this.near, this.wide]) l.color.setRGB(col.x, col.y, col.z);
     const s = this.shadePass.u;
