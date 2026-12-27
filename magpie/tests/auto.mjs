@@ -45,16 +45,18 @@ export class Auto {
   pilot(pad, phase, c) {
     const { g: game, fly } = this, world = game.world;
     const m = game.goalMark, at = m && (typeof m.at === 'function' ? m.at() : m.at);
+    if (!at && (phase === 'fly' || phase === 'shrikes')) return;
     if (phase === 'fly') fly.cruise(pad, at, { alt: 330, speed: 88 });
     else if (phase === 'land') fly.land(pad, STRIPS.kittiwake, 3.8);
     else if (phase === 'shrikes') {
-      fly.cruise(pad, at, { alt: 260, speed: 120 });
+      // Turn like someone in a hurry, and ease off before the valley
+      fly.cruise(pad, at, { alt: 260, speed: c.pos.distanceTo(new V3(2650, 260, 5052)) < 2600 ? 88 : 120, bank: 0.95 });
       if (game.missiles.some((x) => !x.fooled && x.dist < 620)) pad.tap('flare');
     } else if (phase === 'drop') {
       // Up the valley over all three, round over the sea, and again
       const left = KNOLLS.filter((k) => game.marks.some((x) => x.id === k.name)), out = new V3(), sent = c.model.cargo.filter((x) => x.sent).length;
       const LAP = [[2800, 5008, 200], [3900, 4694, 150], ...KNOLLS.map((k) => [k.x, k.z, 105, k]), [7900, 2850, 190], [8700, 1300, 260], [5600, 900, 260], [2700, 2600, 260], [1300, 4900, 250]];
-          // Steer the landing mark, not the nose: it runs a couple of hundred metres ahead
+      // Steer the landing mark, not the nose: it runs a couple of hundred metres ahead
       const seen = predictDrop(world, c, out), w = LAP[this.lap % LAP.length], lead = w[3] && seen ? out : c.pos;
       const d = new V3(w[0] - lead.x, 0, w[1] - lead.z), dist = d.length();
       if (dist < (w[3] ? 12 : 500) || (w[3] && dist < 500 && d.dot(c.vel) < 0)) this.lap = (this.lap + 1) % LAP.length;
@@ -65,9 +67,13 @@ export class Auto {
         const v = c.vel.clone().setY(0).normalize(), off = out.clone().sub(c.pos).setY(0);
         at.sub(off.addScaledVector(v, -off.dot(v)));
       }
-      fly.cruise(pad, at, { alt: w[2], speed: 80, clear: w[3] ? 45 : 90 });
+      fly.cruise(pad, at, { alt: w[2], speed: 80, clear: w[3] ? 45 : 90, bank: w[3] ? 0.62 : 0.95 });
       if (this.opts.drops) { predictDrop(world, c, out); const m = Math.min(...left.map((k) => Math.hypot(out.x - k.x, out.z - k.z))); if (m < 300 && (this.n = (this.n || 0) + 1) % 20 === 0) console.log(sent, '      ', this.lap, c.pos.toArray().map(f).join(','), 'v', f(c.speed), 'pred', out.toArray().map(f).join(','), 'miss', f(m), 'hdg', f(c.flight.heading), 'g', f(world.ground(c.pos.x, c.pos.z))); }
-      if (sent < 3 && seen && left.some((k) => Math.hypot(out.x - k.x, out.z - k.z) < 40) && !game.pallets.some((q) => !q.down && Math.hypot(q.pos.x - out.x, q.pos.z - out.z) < 200)) pad.tap('drop');
+      const over = sent < 3 && seen && left.find((k) => Math.hypot(out.x - k.x, out.z - k.z) < 40);
+      if (over && !(this.sent?.[over.name] > world.time - 14)) {
+        (this.sent ||= {})[over.name] = world.time; // one each: wait to see it land
+        pad.tap('drop');
+      }
     } else if (phase === 'glide' || phase === 'final') {
       const s = STRIPS.hallam, r = game.relative(s, c.pos), back = -r.along;
       if (back > 1200 && Math.abs(r.side) > back * 0.18) {

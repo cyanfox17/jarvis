@@ -73,6 +73,7 @@ function* rough(G, c, every, hard, warnText) {
   }
 }
 function* takeCockpit(G, c, text) {
+  G.lockHatch = null;
   G.goal(text || 'Take the cockpit', () => c.toWorld(_h.copy(c.model.hatch), _h), 'Hatch');
   G.teach('act', 'Open the hatch', () => G.player.state === 'seat');
   yield () => G.player.state === 'seat';
@@ -94,6 +95,7 @@ export const harbour = {
   id: 'harbour', name: 'Merrow Harbour', mood: 'dawn', craft: 'Pelican', from: 'Merrow', to: 'Kittiwake', cargo: 'Insulin, antibiotics', time: '06:40',
   brief: 'Our Pelican was taken on Tuesday with eleven crates of insulin aboard. It leaves Merrow at first light. Kittiwake clinic has enough for one more day.',
   thanks: 'Kittiwake clinic is stocked until spring.',
+  crewed: true,
   order: ['yard', 'boom', 'line', 'roof', 'fly', 'land'],
   saves: ['yard', 'boom', 'roof', 'fly', 'land'],
   clouds: { kind: 'fair', amount: 0.8, seed: 3 },
@@ -281,6 +283,7 @@ export const storr = {
   id: 'storr', name: 'Storr Gorge', mood: 'day', craft: 'Heron', from: 'Storr', to: 'Ansa', cargo: 'Clean-water units', time: '13:15',
   brief: 'Ansa has been under water for six days. Dray’s Heron is carrying three water units that were meant for them, and he wants the village to pay. He flies the gorge so nobody sees him.',
   thanks: 'Ansa has clean water.',
+  crewed: true,
   order: ['bridge', 'pass', 'haul', 'bay', 'shrikes', 'drop'],
   saves: ['bridge', 'pass', 'bay', 'shrikes', 'drop'],
   clouds: { kind: 'fair', amount: 1, seed: 11 },
@@ -392,7 +395,6 @@ export const storr = {
       G.goal('Wait at the flight deck', () => c.toWorld(_h.copy(c.model.hatch), _h), 'Flight deck');
       G.say('Pilot', 'Not in here! Let me get us out of the gorge, and then you can have it.');
       yield () => !inGorge() || G.over;
-      G.lockHatch = null;
       G.say('Pilot', 'There. All yours. I never liked this job.');
     }
     yield* takeCockpit(G, c, 'Take the cockpit');
@@ -406,7 +408,7 @@ export const storr = {
     c.rampTarget = 0;
     G.flareStock = 9;
     // The long way round, over open water
-    const mouth = new V3(2650, 230, 5052), way = [new V3(-400, 300, 7900), new V3(2300, 280, 6900), mouth];
+    const mouth = new V3(2650, 230, 5052), way = [new V3(-1100, 300, 6900), new V3(550, 285, 5700), mouth]; // the last leg lines up with the valley
     let leg = 0;
     G.goal('Fly to Ansa, round by the south', () => {
       if (leg < 2 && (flat(c.pos, way[leg]) < 700 || flat(c.pos, way[leg + 1]) < flat(way[leg], way[leg + 1]) - 250)) leg++;
@@ -462,7 +464,6 @@ export const storr = {
     G.flareStock = 0;
     const want = KNOLLS.map((k) => ({ ...k, at: new V3(k.x, k.y, k.z), done: false }));
     for (const k of want) G.mark(k.name, k.at, k.name[4].toUpperCase() + k.name.slice(5), 'drop');
-    const next = () => want.filter((k) => !k.done).sort((a, b) => flat(a.at, c.pos) - flat(b.at, c.pos))[0];
     const label = () => {
       const n = c.model.cargo.filter((x) => !x.sent).length;
       G.goalText = n ? `Drop the water units on the orange rings · ${n} left` : 'Wait for them to land';
@@ -493,7 +494,6 @@ export const storr = {
     };
     if (G.over) return;
     if (good < 2) return G.lose(good ? 'One unit is not enough for the valley' : 'Every unit missed');
-    void next;
     G.dropping = false;
     c.rampTarget = 0;
     yield 1;
@@ -514,6 +514,7 @@ export const lanterns = {
   id: 'lanterns', name: 'Lanterns', mood: 'dusk', craft: 'Gannet', from: 'Unknown', to: 'Hallam', cargo: 'Generator, winter medicine', time: '20:50',
   brief: 'Hallam has been dark for nine days. The Gannet has the hospital’s generator in its hold, and Dray is aboard, leaving for good. Teo will put you above the cloud. You will have to jump.',
   thanks: 'The lights are on in Hallam.',
+  crewed: true,
   order: ['jump', 'line', 'roof', 'dray', 'glide', 'final'],
   saves: ['jump', 'roof', 'dray', 'glide', 'final'],
   clouds: { kind: 'deck', amount: 1, seed: 5, top: 950 },
@@ -639,7 +640,6 @@ export const lanterns = {
     yield 1.6;
     if (d.base === c) d.thrown(new V3(1, 0.4, 0));
     bailOut(G, c);
-    G.lockHatch = null;
     yield* takeCockpit(G, c, 'Get to the cockpit');
   },
 

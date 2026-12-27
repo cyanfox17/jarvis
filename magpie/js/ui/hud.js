@@ -260,6 +260,7 @@ export class Hud {
       }
       this.horizon(k, cockpit);
     }
+    this.gate = 0;
     if (G.pathGuide && !f.onGround) this.gates(G, craft, k);
     if (G.aimPoint) this.dropMark(G, craft, k);
     if (G.missiles.length) this.missiles(G, craft, k, cx, cy);
@@ -370,15 +371,19 @@ export class Hud {
     _r.set(-d.z, 0, d.x);
     let shown = 0;
     for (let n = Math.floor((mine - 130) / 450) * 450; n >= 300 && shown < 6; n -= 450) {
-      const mid = fix(s, n - aim, n * t + 3), hw = 30, hh = 17, near = shown === 0, a = k * (near ? 1 : 0.62 - shown * 0.08);
+      const mid = fix(s, n - aim, n * t + 3), hw = 30, hh = 17, near = shown === 0;
       const pts = [];
       let ok = true;
       for (const [x, y] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
         ok = this.at(_q.copy(mid).addScaledVector(_r, x * hw).setY(mid.y + y * hh), _o) && ok;
         pts.push([_o.x, _o.y]);
       }
+      // Too far away or seen edge-on, a gate is only a squiggle: leave it out
+      const seen = smooth(5, 13, Math.min(Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]), Math.hypot(pts[0][0] - pts[3][0], pts[0][1] - pts[3][1])));
+      const a = k * seen * (near ? 1 : 0.62 - shown * 0.08);
+      if (near && ok) this.gate = seen;
       shown++;
-      if (!ok) continue;
+      if (!ok || a < 0.02) continue;
       c.beginPath();
       for (let i = 0; i < 4; i++) {
         const [x, y] = pts[i], [ax, ay] = pts[(i + 1) % 4], [bx, by] = pts[(i + 3) % 4], q = 0.24;
@@ -418,7 +423,7 @@ export class Hud {
     c.moveTo(x, y - 4);
     c.lineTo(x, y + 4);
     this.stroke(k, 1.6);
-    if (on) this.text('Drop now', x, y - 26, { size: 17, bold: true, a: k, col: HOT });
+    if (on) this.text('Drop now', x, Math.min(y - 26, this.h * 0.78), { size: 17, bold: true, a: k, col: HOT });
   }
   missiles(G, craft, k, cx, cy) {
     const c = this.c;
@@ -468,21 +473,24 @@ export class Hud {
       const inside = front && _o.x > mx && _o.x < this.w - mx && _o.y > top && _o.y < this.h - bot;
       const far = d > 1500 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
       if (inside) {
-        const s = 6.5;
-        c.beginPath();
-        c.moveTo(_o.x, _o.y - s);
-        c.lineTo(_o.x + s, _o.y);
-        c.lineTo(_o.x, _o.y + s);
-        c.lineTo(_o.x - s, _o.y);
-        c.closePath();
-        this.stroke(k, 1.5);
-        c.globalAlpha = k;
-        c.fillStyle = m.kind === 'drop' ? '#fff' : HOT;
-        c.fill();
-        c.globalAlpha = 1;
+        // On the approach the gates point the way: no diamond on top of the runway lights
+        const s = 6.5, clear = seat && m === G.goalMark ? this.gate || 0 : 0, kd = k * (1 - clear);
+        if (kd > 0.03) {
+          c.beginPath();
+          c.moveTo(_o.x, _o.y - s);
+          c.lineTo(_o.x + s, _o.y);
+          c.lineTo(_o.x, _o.y + s);
+          c.lineTo(_o.x - s, _o.y);
+          c.closePath();
+          this.stroke(kd, 1.5);
+          c.globalAlpha = kd;
+          c.fillStyle = m.kind === 'drop' ? '#fff' : HOT;
+          c.fill();
+          c.globalAlpha = 1;
+        }
         const name = m.label || '';
         // Marks in a line share a direction: stack their names instead of printing one on another
-        let ty = _o.y - 19;
+        let ty = _o.y - lerp(19, 46, clear);
         while (said.some(([x, y]) => Math.abs(x - _o.x) < 110 && Math.abs(y - ty) < 17)) ty -= 17;
         said.push([_o.x, ty]);
         this.text(name ? `${name}  ${far}` : far, _o.x, ty, { size: 13, a: k * 0.95, bold: !!name });
@@ -508,7 +516,8 @@ export class Hud {
         c.fill();
         c.globalAlpha = 1;
         c.restore();
-        this.text(far, clamp(x - Math.cos(a) * 26, 34, this.w - 34), y - Math.sin(a) * 22, { size: 13, a: k * 0.9 });
+        const u = Math.cos(a);
+        this.text(far, x - u * 20, y - Math.sin(a) * 22, { size: 13, a: k * 0.9, align: u < -0.5 ? 'left' : u > 0.5 ? 'right' : 'center' });
       }
     }
   }

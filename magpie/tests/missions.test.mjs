@@ -45,6 +45,24 @@ function play(mission, at, limit = 900) {
   return { t, tries, log, over: game.over };
 }
 
+// Nobody gets into a cockpit before the crew has been dealt with, however quick they are
+if (!only) {
+  const early = [];
+  for (const [name, at] of [['harbour', 'line'], ['harbour', 'roof'], ['storr', 'bay'], ['lanterns', 'roof'], ['lanterns', 'dray']]) {
+    game.play(M[name], at);
+    const c = M[name].plane;
+    for (let t = 0; t < 2; t += dt) {
+      if (t < 1.2) p.place(c.model.hatch.clone().add(new V3(0, 0.2, 0)), 0, c);
+      pad.tap('act');
+      game.step(dt, pad);
+      pad.clear();
+      if (p.state === 'seat') break;
+    }
+    if (p.state === 'seat') early.push(`${name} ${at}`);
+  }
+  check('the hatch stays shut until the crew is dealt with', !early.length, early.join(', '));
+}
+
 for (const name of ['harbour', 'storr', 'lanterns']) {
   if (only && !only.startsWith('-') && only !== name) continue;
   const t0 = performance.now(), r = play(M[name], from?.startsWith('-') ? null : from);

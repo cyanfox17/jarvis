@@ -105,6 +105,14 @@ export class FightBot {
     if (g.warning) (g.warning.t -= dt), g.warning.t < -3 && (g.warning = null);
     const rolling = g.warning && g.warning.t < 0.5 && !p.inside;
     if (rolling && p.state === 'ground') return void (pad.held.reel = true);
+    // On top of the Heron: in through the roof
+    const roof = c?.model.roofHatch;
+    if (roof && !p.inside && p.state === 'ground') {
+      lookAt(p, c.toWorld(roof, new V3()));
+      pad.move.y = 1;
+      if (g.prompt()?.roof) pad.tap('act');
+      return;
+    }
     const foes = g.world.guards.filter((x) => x.alive && x.base === c && x.state !== 'emerge' && x.state !== 'gone');
     const foe = foes.sort((a, b) => a.p.distanceTo(p.p) - b.p.distanceTo(p.p))[0];
     if (foe) {
@@ -135,10 +143,10 @@ export class FlyBot {
     return clamp((want - f.bank) * 2.2 + f.w.z * 0.6, -1, 1) || 0.001;
   }
   /** Heading and height hold toward a point. */
-  cruise(pad, at, { alt = at.y, speed = null, clear = 130 } = {}) {
+  cruise(pad, at, { alt = at.y, speed = null, clear = 130, bank = 0.62 } = {}) {
     const f = this.g.player.base.flight, d = at.clone().sub(f.pos), want = Math.atan2(d.x, -d.z) / DEG;
     let e = ((want - f.heading + 540) % 360) - 180;
-    pad.move.x = this.bankTo(f, clamp(e * 0.035, -0.62, 0.62));
+    pad.move.x = this.bankTo(f, clamp(e * 0.035, -bank, bank));
     const g = Math.max(this.g.world.ground(f.pos.x + f.vel.x * 6, f.pos.z + f.vel.z * 6), this.g.world.ground(f.pos.x + f.vel.x * 12, f.pos.z + f.vel.z * 12));
     const y = Math.max(alt, g + clear), vy = clamp((y - f.pos.y) * 0.12, -7, 8);
     pad.move.y = -(clamp((vy - f.vel.y) * 0.1, -0.5, 0.6) || 0.001);

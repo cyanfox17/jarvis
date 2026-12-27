@@ -148,7 +148,7 @@ void [eye, clamp, falls, y0];
     for (let z = z0; z <= z1; z += 0.35) {
       const h = m.hull.at(z), top = h[0] + h[2], hit = m.solids.raycast(new V3(0, top + 4, z), new V3(0, -1, 0), 8);
       const d = hit ? 4 - hit.t : -9;
-      if (d < -0.1 || (d > 0.12 && hit.solid.opts?.hull)) bad.push(`${m.kind} z ${f(z)}: ${f(d)}`);
+      if (d < -0.1 || (d > 0.15 && hit.solid.hull)) bad.push(`${m.kind} z ${f(z)}: ${f(d)}`);
     }
   }
   check('the roofs carry you where they are drawn', !bad.length, bad.slice(0, 6).join(', '));

@@ -185,6 +185,14 @@ export class Guard {
       }
     }
     this.open = Math.max(0, (this.open || 0) - dt);
+    // Up against a crate: go round it by the nearer side
+    if (this.snag > 0 && top) {
+      this.snag -= dt;
+      this.lane ||= Math.sign(p.x || player.p.x || 1) * 1.04;
+      const dx = this.lane - p.x;
+      if (Math.abs(dx) > 0.1) (wx = Math.sign(dx)), (wz *= 0.25);
+      else wx = 0;
+    } else this.lane = 0;
     if (this.stun <= 0) {
       const k = Math.min(1, 14 * dt);
       v.x += (wx * top - v.x) * k;
@@ -217,13 +225,14 @@ export class Guard {
     p.addScaledVector(v, dt);
     this.grounded = false;
     const solids = this.base ? this.base.solids : this.world.solids;
-    for (const [oy, r] of [[-0.58, 0.34], [0.1, 0.33]]) {
+    for (const [oy, r] of this.base?.model?.inside ? [[-0.64, 0.28], [0.1, 0.28]] : [[-0.58, 0.34], [0.1, 0.33]]) {
       _c.set(p.x, p.y + oy, p.z);
       _c0.copy(_c);
-      solids.resolve(_c, r, (n) => {
+      solids.resolve(_c, r, (n, depth, s) => {
         const vn = v.dot(n);
         if (vn < 0) v.addScaledVector(n, -vn);
         if (n.y > 0.55) this.grounded = true;
+        else if (s.cargo !== undefined && Math.abs(n.z) > 0.5) this.snag = 0.8;
       });
       p.add(_c.sub(_c0));
     }

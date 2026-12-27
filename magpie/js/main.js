@@ -381,6 +381,7 @@ async function start(hot = {}) {
       }
       if (retryAt && o.t >= retryAt) again();
     }
+    rig.dropping = !!game.aimPoint;
     rig.landing = !!(game.pathGuide || (game.strip && player.state === 'seat' && player.base.flight.onGround && player.base.speed > 4));
     rig.update(real, player, mode === 'play' ? input : IDLE);
     show.update(real * game.scale, real);

@@ -144,7 +144,8 @@ legend { padding: 0; font-size: 15px; margin-bottom: 8px; }
 .set input[type="range"] { width: 100%; height: 44px; accent-color: #fff; }
 .set input[type="checkbox"] { width: 26px; height: 26px; accent-color: #fff; justify-self: start; }
 .guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 262px), 1fr)); gap: 26px 34px; margin-top: 26px; }
-.guide dl { margin-top: 10px; display: grid; grid-template-columns: 1fr auto; gap: 7px 14px; align-items: center; font-size: 15px; }
+.guide dl { margin-top: 10px; display: grid; gap: 7px; font-size: 15px; }
+.guide dl > div { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
 .guide dd { margin: 0; display: flex; gap: 4px; justify-content: flex-end; }
 .guide kbd { height: 27px; min-width: 27px; font-size: 13px; }
 .screen.wide { width: min(1180px, 100%); }

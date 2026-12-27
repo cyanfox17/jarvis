@@ -228,8 +228,8 @@ export function makePelican({ stolen = true } = {}) {
   group.add(decal(hull.patch(4.2, -1.2, -0.52, 0.02, 14, 6), art), decal(hull.patch(-1.2, 4.2, Math.PI + 0.52, Math.PI - 0.02, 14, 6), art));
   const frames = fr.mesh();
   group.add(b.mesh(), frames);
-  solids.capsule(new V3(0, 0.1, -3.6), new V3(0, 0.2, 2.6), 1.06, { hull: 1 });
-  taperSolids(solids, hull, -5.5, -3.6, 3);
+  solids.capsule(new V3(0, 0.1, -3), new V3(0, 0.2, 2.6), 1.06, { hull: 1 });
+  taperSolids(solids, hull, -5.5, -3, 5);
   taperSolids(solids, hull, 2.6, 8, 5);
   solids.box(new V3(0, 0.9, -1), new V3(0.62, 0.36, 3.2), null, { hull: 1 });
   parts.beacon = [lamp(group, 0, 4.4, 8.3, 0xff2010), lamp(group, 0, -0.9, 0.5, 0xff2010)];
@@ -268,7 +268,7 @@ export function makeHeron({ stolen = true } = {}) {
   // Lining, floor, frames: the bay is a room you fight in.
   const bay = [-6.3, 6.2], lining = hull.rings(18, N, bay[0], 10.4, -0.14);
   b.use(0x4b5350, S.cloth).loft(lining, { flip: true, hole: (i, j) => lining[i][0][2] > 5.9 && j >= 21 && j < 33 });
-  b.use(0x363c3e, S.steel).box(0, -1.62, -0.05, 3.5, 0.12, 12.5);
+  b.use(0x363c3e, S.steel).box(0, -1.59, -0.05, 2.92, 0.06, 12.5);
   b.use(0x5d6467, S.steel);
   for (let i = 0; i < 12; i++) {
     const z = -5.8 + i * 1.32, rr = Array.from({ length: 17 }, (_, k) => hull.point(z, lerp(-0.62, Math.PI + 0.62, k / 16), -0.2));
@@ -279,17 +279,20 @@ export function makeHeron({ stolen = true } = {}) {
   // Red webbing seats down both sides, ducts and conduit overhead
   for (const s of [-1, 1]) {
     b.use(0x7a1f18, S.cloth);
-    b.box(s * 1.72, -1.12, -1.4, 0.42, 0.06, 8.6).box(s * 1.9, -0.6, -1.4, 0.05, 0.95, 8.6);
+    b.box(s * 1.67, -1.12, -1.4, 0.38, 0.06, 8.6).box(s * 1.85, -0.58, -1.4, 0.05, 0.91, 8.6);
     b.use(0x8b9092, S.steel).tube([s * 1.5, -1.12, -5.7], [s * 1.5, -1.12, 2.9], 0.03, 0.03, 6);
-    for (let i = 0; i < 8; i++) b.tube([s * 1.5, -1.12, -5.4 + i * 1.18], [s * 1.6, -1.6, -5.4 + i * 1.18], 0.025, 0.025, 6);
+    for (let i = 0; i < 8; i++) b.tube([s * 1.5, -1.12, -5.4 + i * 1.18], [s * 1.4, -1.57, -5.4 + i * 1.18], 0.025, 0.025, 6);
     b.use(0x6b7275, S.sheet).tube([s * 1.05, 1.95, -6], [s * 1.05, 1.95, 6], 0.14, 0.14, 10);
     b.use(0xffc98a, S.lamp);
     for (let i = 0; i < 5; i++) b.box(s * 0.62, 2.18, -4.8 + i * 2.5, 0.14, 0.05, 0.6);
   }
+  // Roof hatch: the other way in, for anyone who ends up on top
+  b.use(0x5a6063, S.steel).box(0, hull.at(-5.6)[0] + hull.at(-5.6)[2] + 0.02, -5.6, 1.0, 0.07, 1.0);
+  b.use(0xd0a526, S.fresh).box(0, hull.at(-5.6)[0] + hull.at(-5.6)[2] + 0.07, -5.2, 0.5, 0.05, 0.08);
   // Forward bulkhead with the flight-deck door
   const wall = hull.rings(2, N, -6.4, -6.38, -0.06)[0];
   b.use(0x3d4442, S.sheet).loft([wall, wall.map((q) => [q[0] * 0.02, 0.3 + (q[1] - 0.3) * 0.02, q[2]])]);
-  b.use(0x474e4c, S.sheet).box(-1.32, 0.3, -6.3, 1.7, 3.9, 0.1).box(1.32, 0.3, -6.3, 1.7, 3.9, 0.1).box(0, 1.55, -6.3, 0.96, 1.5, 0.1);
+  b.use(0x474e4c, S.sheet).box(-1.1, 0.14, -6.3, 1.26, 2.7, 0.1).box(1.1, 0.14, -6.3, 1.26, 2.7, 0.1).box(0, 1.55, -6.3, 0.96, 1.5, 0.1);
   b.use(0x2b3134, S.paint).box(0, -0.42, -6.34, 0.94, 2.3, 0.06).use(0xd0a526, S.fresh).box(0.3, -0.45, -6.28, 0.07, 0.3, 0.05);
   // Sponsons
   for (const s of [1, -1]) {
@@ -400,7 +403,7 @@ export function makeHeron({ stolen = true } = {}) {
     g.add(box);
     g.position.set(0, -1.52, z);
     group.add(g);
-    cargo.push({ g, solid: solids.box(new V3(0, -0.85, z), new V3(0.72, 0.68, 0.82), null, { cargo: i }), z });
+    cargo.push({ g, solid: solids.box(new V3(0, -0.85, z), new V3(0.66, 0.68, 0.8), null, { cargo: i }), z });
   }
   // Glazing
   pane(group, hull.patch(-12.35, -11.0, 0.5, Math.PI - 0.5, 8, 18, 0.02));
@@ -411,17 +414,20 @@ export function makeHeron({ stolen = true } = {}) {
   const fr = frameKit(b);
   for (const a of [0.5, 0.95, 1.36, Math.PI - 1.36, Math.PI - 0.95, Math.PI - 0.5]) for (let i = 0; i < 5; i++) fr.beam(hull.point(lerp(-12.38, -10.96, i / 5), a, 0.03), hull.point(lerp(-12.38, -10.96, (i + 1) / 5), a, 0.03), 0.1);
   for (let i = 0; i < 14; i++) for (const z of [-12.38, -10.96]) fr.beam(hull.point(z, lerp(0.5, Math.PI - 0.5, i / 14), 0.03), hull.point(z, lerp(0.5, Math.PI - 0.5, (i + 1) / 14), 0.03), 0.1);
-  b.use(0x24282a, S.steel).tube([0, 2.5, -6], [0, 3.4, -5.4], 0.05, 0.02, 6).tube([0, 2.5, 3], [0, 3.1, 3.4], 0.04, 0.02, 6);
+  b.use(0x24282a, S.steel).tube([0, 2.5, -8.6], [0, 3.4, -8], 0.05, 0.02, 6).tube([0, 2.5, 3], [0, 3.1, 3.4], 0.04, 0.02, 6);
   const art = sideArt(stolen);
   group.add(decal(hull.patch(4.0, -5.6, -0.24, 0.3, 14, 6), art), decal(hull.patch(-5.6, 4.0, Math.PI + 0.24, Math.PI - 0.3, 14, 6), art));
   const frames = fr.mesh();
   group.add(b.mesh(), frames);
   // Collision: hollow hull, floor, bulkhead, nose
-  hullSolids(solids, hull, -8.8, 5.9, { slabs: 14, thick: 0.22, tag: { hull: 1 } });
+  // Thin where the walls meet the floor, so that there is room to pass beside the crates
+  hullSolids(solids, hull, -8.8, 5.9, { slabs: 14, thick: (a) => (Math.sin(a) < -0.4 && Math.sin(a) > -0.8 ? 0.08 : 0.22), tag: { hull: 1 } });
   hullSolids(solids, hull, 5.9, 10.6, { slabs: 14, thick: 0.2, skip: (a) => a > 3.66 && a < 5.76, tag: { hull: 1 } });
-  solids.box(new V3(0, -1.78, 0), new V3(1.95, 0.2, 6.3), null, { floor: 1 });
+  solids.box(new V3(0, -1.78, 0), new V3(1.5, 0.2, 6.3), null, { floor: 1 });
   for (const s of [-1, 1]) solids.box(new V3(s * 1.8, -1.2, -1.4), new V3(0.26, 0.12, 4.3), null, { seat: 1 });
-  solids.box(new V3(0, 0.3, -6.5), new V3(2.1, 2.2, 0.2), null, { door: 1 });
+  // Bulkhead: a tall box and a wide one, so that no corner stands out of the round hull
+  solids.box(new V3(0, 0.2, -6.5), new V3(1, 2.1, 0.2), null, { door: 1 });
+  solids.box(new V3(0, 0.2, -6.5), new V3(1.9, 1.3, 0.2), null, { door: 1 });
   taperSolids(solids, hull, -13.6, -8.5, 5); // ends short of the bay: the last ball reaches the bulkhead
   taperSolids(solids, hull, 10.5, 15.8, 4, { max: 0.95 }); // the boom over the ramp; the way in stays clear
   parts.beacon = [lamp(group, 0, 9.75, 15.4, 0xff2010, 0.14), lamp(group, 0, -2.1, -3, 0xff2010, 0.14)];
@@ -438,7 +444,7 @@ export function makeHeron({ stolen = true } = {}) {
       { p: new V3(17.5, 2.7, 0.3), perch: new V3(15.5, 3.15, 0.1), via: new V3(17.6, 2, 3) },
       { p: new V3(-17.5, 2.7, 0.3), perch: new V3(-15.5, 3.15, 0.1), via: new V3(-17.6, 2, 3) },
     ],
-    hatch: new V3(0, -0.6, -5.7), eye: new V3(-0.62, 1.05, -10.3), size: 16, bay: { x: 1.9, y0: -1.6, y1: 2.3, z0: -6.3, z1: 9.9 }, inside: true,
+    hatch: new V3(0, -0.6, -5.7), roofHatch: new V3(0, 2.55, -5.6), eye: new V3(-0.62, 1.05, -10.3), size: 16, bay: { x: 1.9, y0: -1.6, y1: 2.3, z0: -6.3, z1: 9.9 }, inside: true,
   });
 }
 
@@ -517,9 +523,9 @@ export function makeGannet({ stolen = true } = {}) {
   group.add(decal(hull.patch(6, -10, -0.1, 0.42, 16, 6), art), decal(hull.patch(-10, 6, Math.PI + 0.1, Math.PI - 0.42, 16, 6), art));
   const frames = fr.mesh();
   group.add(b.mesh(), frames);
-  solids.capsule(new V3(0, 0, -15.6), new V3(0, 0.05, 9.4), 2.82, { hull: 1 });
+  solids.capsule(new V3(0, 0, -13.6), new V3(0, 0.05, 9.4), 2.82, { hull: 1 });
   taperSolids(solids, hull, 9.4, 20.6, 6);
-  taperSolids(solids, hull, -20.8, -15.6, 5);
+  taperSolids(solids, hull, -20.8, -13.6, 7);
   parts.beacon = [lamp(group, 0, 3.0, 1, 0xff2010, 0.18), lamp(group, 0, -2.9, -3, 0xff2010, 0.18)];
   parts.strobe = [lamp(group, 22.1, 1.55, 6, 0xffffff, 0.18), lamp(group, -22.1, 1.55, 6, 0xffffff, 0.18)];
   lamp(group, 22, 1.5, 4.8, 0x18ff50, 0.16);

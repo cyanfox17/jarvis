@@ -233,7 +233,8 @@ export function hullSolids(solids, hull, z0, z1, { slabs = 12, thick = 0.24, ski
     around.crossVectors(along, out).normalize();
     const q = new Q4().setFromRotationMatrix(new THREE.Matrix4().makeBasis(around, out, along));
     const half = Math.max(A.distanceTo(B), C.distanceTo(D)) / 2 + 0.03;
-    solids.box(mid.addScaledVector(out, -thick / 2), new V3(half, thick / 2, A.clone().add(B).sub(C).sub(D).length() / 4), q, tag);
+    const deep = typeof thick === 'function' ? thick((a0 + a1) / 2) : thick;
+    solids.box(mid.addScaledVector(out, -deep / 2), new V3(half, deep / 2, A.clone().add(B).sub(C).sub(D).length() / 4), q, tag);
   }
   return [zc, L];
 }

@@ -21,6 +21,8 @@ export class Rig {
     this.cockpit = false;
     this.landing = false; // set when there is a runway to look at
     this.lift = 0;
+    this.dropping = false; // set while there is cargo to put on a mark below
+    this.tilt = 0;
     this.cine = null;
     this.step = 0;
     this.reduced = false;
@@ -203,6 +205,9 @@ export class Rig {
     c.position.copy(this.pos);
     c.up.copy(_u);
     c.lookAt(_a.copy(pivot).addScaledVector(_d, -size));
+    // An airdrop is aimed at the ground: tip the picture down without moving the aircraft in front of it
+    this.tilt = damp(this.tilt, this.dropping ? 1 : 0, 0.9, dt);
+    if (this.tilt > 0.002) c.quaternion.multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), -0.17 * this.tilt));
     this.setFov(damp(c.fov, this.widen(lerp(56, 70, smooth(f.spec.vr, f.spec.vne, f.speed))), 3, dt));
     this.rumble = clamp(f.speed / f.spec.vne) * 0.12 + f.stalled * 0.8 + (ground ? clamp(f.speed / 40) * 0.3 : 0);
   }

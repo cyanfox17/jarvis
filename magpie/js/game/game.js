@@ -69,7 +69,8 @@ export class Game {
     this.timer = null;
     this.boss = null;
     this.free = false;
-    this.lockHatch = null;
+    // The way into a cockpit stays shut until the story opens it
+    this.lockHatch = this.mission?.crewed ? 'Deal with the crew first' : null;
     this.canLeave = false;
     this.tally = this.tally || {};
     this.pathGuide = null;
@@ -278,6 +279,8 @@ export class Game {
     if (this.over) return null;
     if (p.state === 'seat') return this.canLeave ? { action: 'act', text: c.flight.onGround ? 'Leave the cockpit' : 'Set the autopilot and climb out', leave: true } : null;
     if (!c || p.state !== 'ground' || c.mode === 'fly') return null;
+    const roof = c.model.roofHatch;
+    if (roof && !p.inside) return Math.hypot(p.p.x - roof.x, p.p.z - roof.z) < 1.5 && Math.abs(p.p.y - roof.y - 0.9) < 1 ? { action: 'act', text: 'Drop in through the roof', roof: c } : null;
     const d = _v.copy(p.p).sub(c.model.hatch);
     if (Math.hypot(d.x, d.z) > 2.1 || Math.abs(d.y) > 2.4) return null;
     const foe = c.crew.some((g) => g.alive && g.state !== 'gone' && g.base === c);
@@ -289,6 +292,7 @@ export class Game {
     const q = this.prompt();
     if (!q || !q.action) return false;
     if (q.craft) this.board(q.craft);
+    if (q.roof) this.player.dropIn(EXIT[q.roof.kind]);
     return true;
   }
   board(c) {

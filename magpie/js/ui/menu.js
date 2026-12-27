@@ -162,7 +162,7 @@ export class Menu {
   controls() {
     const d = this.input.device;
     return el('section', { class: 'screen wide' }, el('h2', {}, 'Controls'),
-      el('div', { class: 'guide' }, ...GUIDE.map(([t, rows]) => el('div', {}, el('h3', {}, t), el('dl', {}, ...rows.flatMap(([text, acts]) => [el('dt', {}, text), el('dd', {}, ...acts.flatMap((a) => label(d, a)).map((k) => el('kbd', {}, k)))]))))),
+      el('div', { class: 'guide' }, ...GUIDE.map(([t, rows]) => el('div', {}, el('h3', {}, t), el('dl', {}, ...rows.map(([text, acts]) => el('div', {}, el('dt', {}, text), el('dd', {}, ...acts.flatMap((a) => label(d, a)).map((k) => el('kbd', {}, k))))))))),
       el('div', { class: 'row' }, el('button', { class: 'btn go', onclick: () => this.back() }, 'Done')));
   }
   pause(m) {

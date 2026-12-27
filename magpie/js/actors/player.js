@@ -6,7 +6,7 @@ import { V3, Q4, clamp, lerp, damp, smooth, move, angleTo, UP } from '../core/ma
 export const GRAVITY = 12.5; // a little heavier than life: swings feel tight, falls feel serious
 export const RANGE = 115;
 const MAX_LINE = 160, FEET = 0.92, SHOT = 170;
-const BODY = [[-0.58, 0.34], [0, 0.33], [0.52, 0.28]];
+const BODY = [[-0.58, 0.34], [0, 0.33], [0.52, 0.28]], SLIM = [[-0.64, 0.28], [0, 0.28], [0.52, 0.26]]; // slim: turned sideways between crates
 
 export class Player {
   constructor(world) {
@@ -175,10 +175,15 @@ export class Player {
     if (this.fighting) top *= 0.62;
     this.bracing = out && input.held.reel && this.hook.state === 'idle';
     if (this.bracing) top = 0;
+    // A hatch in reach comes before another punch, or hammering the key would never open it
+    if (input.pressed.act && this.world.usePrompt?.(this)) {
+      this.blow = null;
+      return;
+    }
     if (this.blow) {
       top = 0;
       this.stepBlow(dt, input);
-    } else if (input.pressed.act && !this.world.usePrompt?.(this)) this.startBlow();
+    } else if (input.pressed.act) this.startBlow();
     // Against the wind is slower than with it.
     if (out && this.wish > 0.05) top *= lerp(1, this.dir.z < 0 ? 0.78 : 1.12, wind);
     const tx = this.dir.x * top * this.wish, tz = this.dir.z * top * this.wish, acc = (this.wish > 0.05 && !this.blow ? 44 : 34) * dt;
@@ -392,8 +397,9 @@ export class Player {
         if (Math.abs(n.y) < 0.45) out.wall = _wall.copy(n);
       }
     };
+    const body = this.inside ? SLIM : BODY;
     for (let i = 0; i < 3; i++) {
-      const [oy, r] = BODY[i];
+      const [oy, r] = body[i];
       _c.set(p.x, p.y + oy, p.z);
       _c0.copy(_c);
       solids.resolve(_c, r, (n, depth, s) => touch(n, s, i === 0));
@@ -507,6 +513,13 @@ export class Player {
     if (yaw !== undefined) this.climbYaw = yaw;
     this.go('climb');
     this.world.emit('climb', this);
+  }
+  /** Down through a hatch in the roof, to a clear spot below. */
+  dropIn(to) {
+    const { p } = this;
+    this.letGo(true);
+    this.blow = null;
+    this.startClimb([p.clone(), new V3(to.x, p.y + 0.1, to.z), to.clone()], 0.8, this.yaw);
   }
   stepClimb(dt) {
     const c = this.climbing, k = clamp(this.t / c.time), [a, b, d] = c.points, e = smooth(0, 1, k);
