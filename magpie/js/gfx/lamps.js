@@ -31,12 +31,12 @@ void main() {
     float pd = distance(pos.xz, uPower.xy);
     if (pd < uPower.w) k *= 1. - smoothstep(uPower.z - 40., uPower.z, pd);
   }
-  float px = d * (kind == 4. ? .0017 : .0011), w = max(aOpt.x, px);
+  float px = d * (kind == 4. ? .0017 : mix(.0011, .0019, uDark)), w = max(aOpt.x * (kind == 4. ? 1. : 1. + 1.5 * uDark), px); // eyes used to the dark see more glare
   vC *= k * uGain * min(1., aOpt.x / px + (kind == 4. ? .5 : .16));
   w *= kind == 5. ? 1. + min(k, 5.) : 1.;
   vec3 R = normalize(cross(F, vec3(0., 1., 0.))), Up = cross(R, F);
   vUv = position.xy; vP = pos;
-  gl_Position = projectionMatrix * viewMatrix * vec4(pos - F * min(.6, d * .3) + (R * position.x + Up * position.y) * w, 1.);
+  gl_Position = projectionMatrix * viewMatrix * vec4(pos - F * min(max(.6, w * 1.3), d * .3) + (R * position.x + Up * position.y) * w, 1.);
   if (k < .002) gl_Position = vec4(2., 2., 2., 1.);
 }`;
 const FRAG = /* glsl */ `

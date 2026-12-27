@@ -9,7 +9,7 @@ import { STRIPS, bearing } from '../world/layout.js';
 import { Drone, Missile, Flare, Pallet, predictDrop } from './threats.js';
 
 const STEP = 1 / 110;
-const EXIT = { pelican: new V3(0, 2.35, -1.6), heron: new V3(0, -0.6, -4.2), gannet: new V3(0, 3.95, -12.4) };
+const EXIT = { pelican: new V3(0, 2.35, -1.6), heron: new V3(0.2, -0.55, -5.45), gannet: new V3(0, 3.95, -12.4) };
 const EMPTY = { move: { x: 0, y: 0 }, held: {}, pressed: {}, look: { x: 0, y: 0 } };
 
 export class Game {
@@ -276,7 +276,7 @@ export class Game {
   prompt() {
     const p = this.player, c = p.base;
     if (this.over) return null;
-    if (p.state === 'seat') return this.canLeave && !this.leaving ? { action: 'act', text: c.flight.onGround ? 'Leave the cockpit' : 'Set the autopilot and climb out', leave: true } : null;
+    if (p.state === 'seat') return this.canLeave ? { action: 'act', text: c.flight.onGround ? 'Leave the cockpit' : 'Set the autopilot and climb out', leave: true } : null;
     if (!c || p.state !== 'ground' || c.mode === 'fly') return null;
     const d = _v.copy(p.p).sub(c.model.hatch);
     if (Math.hypot(d.x, d.z) > 2.1 || Math.abs(d.y) > 2.4) return null;
@@ -436,7 +436,7 @@ export class Game {
     if (k.flare && this.flareStock > 0 && this.flareWait <= 0) this.flareOut(c);
     if ((k.drop || k.jump) && this.dropping) this.dropPallet(c);
     if (k.act && this.canLeave) {
-      this.leaving = true;
+      k.act = false; // or the same press would open the hatch again
       this.leaveSeat();
     }
   }

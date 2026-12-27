@@ -237,6 +237,19 @@ export function hullSolids(solids, hull, z0, z1, { slabs = 12, thick = 0.24, ski
   }
   return [zc, L];
 }
+/** Collision for a closed, tapering stretch of hull: a chain of capsules whose tops follow the skin, so feet meet metal. */
+export function taperSolids(solids, hull, z0, z1, n, { max = 9, tag = { hull: 1 } } = {}) {
+  const top = (z) => hull.at(z)[0] + hull.at(z)[2], size = (z) => Math.min(hull.at(z)[1], (hull.at(z)[2] + hull.at(z)[3]) / 2, max);
+  // A ball of radius r that touches the skin from inside, square to its slope
+  const ball = (z, r) => {
+    const s = (top(z + 0.2) - top(z - 0.2)) / 0.4, k = r / Math.hypot(1, s);
+    return new V3(0, top(z) - k, z + s * k);
+  };
+  for (let i = 0; i < n; i++) {
+    const a = z0 + ((z1 - z0) * i) / n, b = z0 + ((z1 - z0) * (i + 1)) / n, r = (size(a) + size(b)) / 2;
+    solids.capsule(ball(a, r), ball(b, r), r, tag);
+  }
+}
 /** Collision for a wing panel: one thin box. */
 export function wingSolid(solids, A, B, tag = {}) {
   const a = new V3(A.x, A.y + A.c * A.t * 0.1, A.z + A.c / 2), b = new V3(B.x, B.y + B.c * B.t * 0.1, B.z + B.c / 2);

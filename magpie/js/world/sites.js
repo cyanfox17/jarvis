@@ -408,7 +408,10 @@ function towns(world, b) {
 /** Edge lights, thresholds and the red-and-white slope lights beside the touchdown point. */
 function runwayLights(world, b, s) {
   const d = bearing(s.heading), rx = -d.z, rz = d.x, L = s.length / 2, W = s.width / 2 + 1.5, lamps = world.lamps;
-  const at = (along, side) => [s.x + d.x * along + rx * side, s.y + 0.4, s.z + d.z * along + rz * side];
+  const at = (along, side) => {
+    const x = s.x + d.x * along + rx * side, z = s.z + d.z * along + rz * side;
+    return [x, Math.max(s.y - 0.2, world.ground(x, z)) + 0.4, z];
+  };
   const step = s.paved ? 60 : 75;
   for (let a = -L; a <= L + 1; a += step) for (const e of [-1, 1]) {
     const p = at(a, e * W);
@@ -424,7 +427,7 @@ function runwayLights(world, b, s) {
   slope.forEach((el, i) => {
     const p = at(-L + (s.paved ? 300 : 170), -W - 10 - i * 7);
     lamps.add(p[0], p[1] + 0.2, p[2], [4.5, 4.2, 3.6], 0.75, { kind: LAMP.papi, phase: el, dir: { x: -d.x, z: -d.z } });
-    b.push(p[0], s.y, p[2], -s.heading * DEG).use(0xb9b4a6, S.paint).box(0, 0.45, 0, 1.2, 0.36, 1.4).use(0x333, S.steel).box(-0.4, 0.15, 0, 0.1, 0.3, 0.1).box(0.4, 0.15, 0, 0.1, 0.3, 0.1).pop();
+    b.push(p[0], p[1] - 0.4, p[2], -s.heading * DEG).use(0xb9b4a6, S.paint).box(0, 0.45, 0, 1.2, 0.36, 1.4).use(0x333, S.steel).box(-0.4, 0.15, 0, 0.1, 0.3, 0.1).box(0.4, 0.15, 0, 0.1, 0.3, 0.1).pop();
   });
   // Approach bars, where there is ground or shallow water to stand them on
   if (s.paved) for (let i = 1; i <= 7; i++) {

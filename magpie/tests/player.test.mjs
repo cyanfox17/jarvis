@@ -2,6 +2,7 @@
 import { makeWorld, V3, check, finish, Pad, aimAt, lookAt, eye, clamp } from './harness.mjs';
 import { buildHarbour, CRANES, LOADER } from '../js/world/harbour.js';
 import { Craft } from '../js/craft/craft.js';
+import { makePelican, makeHeron, makeGannet } from '../js/craft/models.js';
 import { Player } from '../js/actors/player.js';
 
 const dt = 1 / 120, w = await makeWorld();
@@ -139,4 +140,17 @@ pad.tap('act');
 run(5);
 check('parachute slows the fall', p.state === 'chute' && p.vel.y > -6.5, `vy ${f(p.vel.y)} speed ${f(p.speed)}`);
 void [eye, clamp, falls, y0];
+// Feet meet metal: from nose to tail the walkable top follows the skin you can see (hatches and domes may stand proud)
+{
+  const bad = [];
+  for (const [make, z0, z1] of [[makePelican, -4.8, 6.2], [makeHeron, -13, 14], [makeGannet, -20.5, 19.5]]) {
+    const m = make();
+    for (let z = z0; z <= z1; z += 0.35) {
+      const h = m.hull.at(z), top = h[0] + h[2], hit = m.solids.raycast(new V3(0, top + 4, z), new V3(0, -1, 0), 8);
+      const d = hit ? 4 - hit.t : -9;
+      if (d < -0.1 || (d > 0.12 && hit.solid.opts?.hull)) bad.push(`${m.kind} z ${f(z)}: ${f(d)}`);
+    }
+  }
+  check('the roofs carry you where they are drawn', !bad.length, bad.slice(0, 6).join(', '));
+}
 finish();

@@ -1,5 +1,5 @@
 // Free flight and the scene behind the title: every start works, and nothing breaks if left alone.
-import { makeWorld, check, finish, Pad } from './harness.mjs';
+import { makeWorld, V3, check, finish, Pad } from './harness.mjs';
 import { Lamps } from '../js/gfx/lamps.js';
 import { buildHarbour } from '../js/world/harbour.js';
 import { buildSites } from '../js/world/sites.js';
@@ -43,5 +43,39 @@ for (const place of Object.keys(M.PLACES)) for (const craft of ['pelican', 'hero
   if (r !== 'ok' || (start !== 'foot' && up < 12)) bad.push(`${place} ${craft} ${start}: ${r}, ${up.toFixed(0)} m up`);
 }
 check('free flight: every aircraft, island and start gets away', !bad.length, bad.join('; ') || '36 starts');
+// Out of the seat in flight, on to the aircraft, back in again; then off it, wings, canopy, ground
+const out = [];
+for (const craft of ['pelican', 'heron', 'gannet']) {
+  M.roam.options = { place: 'kittiwake', craft, start: 'air', mood: 'day' };
+  const p = game.player, seen = [], hit = {};
+  const once = (k, f) => (hit[k] ??= (f(), true));
+  run(M.roam, 6, (pad, t) => {
+    if (t > 1) once('leave', () => pad.tap('act'));
+    if (t > 3) once('back', () => { seen.push(`${p.state}/${game.prompt()?.text}`); pad.tap('act'); });
+    if (t > 4) once('seat', () => seen.push(p.state));
+  });
+  if (seen.join() !== 'ground/Take the cockpit,seat') out.push(`${craft}: ${seen}`);
+}
+{
+  M.roam.options = { place: 'kittiwake', craft: 'pelican', start: 'air', mood: 'day' };
+  const p = game.player, seen = [], hit = {};
+  const once = (k, f) => (hit[k] ??= (f(), true));
+  run(M.roam, 110, (pad, t) => {
+    if (seen.at(-1) !== p.state) seen.push(p.state);
+    if (t > 1) once('leave', () => pad.tap('act'));
+    if (t > 2 && p.base) {
+      // Off the side of the roof
+      const s = p.base.dirToWorld(new V3(1, 0, 0), new V3());
+      p.camYaw = Math.atan2(-s.x, -s.z);
+      pad.move.y = 1;
+      if (((t * 60) | 0) % 40 === 0) pad.tap('jump');
+    }
+    if (p.state === 'air' && !p.base && p.height > 60 && p.vel.y < -12) once('wings', () => pad.tap('jump'));
+    if (p.state === 'glide' && p.height < 120) once('canopy', () => pad.tap('act'));
+  });
+  const story = seen.join(' ');
+  if (!/glide chute (ground|swim)/.test(story) || p.health < 60) out.push(`jump: ${story}, health ${p.health}`);
+}
+check('climb out in flight, back in, and jump to the ground', !out.length, out.join('; '));
 check('title scene runs for two minutes', run(M.title, 120) === 'ok', '');
 finish();

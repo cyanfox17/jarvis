@@ -136,7 +136,9 @@ export class Hud {
       else if (pr && !(pr.leave && tip)) line = pr;
       else if (tip && tip.t > 0.25) line = tip;
     }
-    if (line && line.leave && p.base.speed > 3 && p.base.flight.onGround) line = null;
+    // The way out of the seat: said once on sitting down, and again whenever the aircraft is standing still
+    this.seated = seat ? (this.seated || 0) + dt : 0;
+    if (line?.leave && (p.base.flight.onGround ? p.base.speed > 3 : this.seated > 7)) line = null;
     show(e.prompt, !!line);
     if (line) {
       const keys = line.action ? label(dev, line.action) : [], id = dev + (line.action || '') + keys.join();

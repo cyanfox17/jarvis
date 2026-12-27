@@ -3,7 +3,7 @@
 import { THREE, V3, clamp, lerp, DEG } from '../core/math.js';
 import { Build, S, surfaceMaterial } from '../gfx/build.js';
 import { Solids } from '../world/solids.js';
-import { Hull, panel, between, hinged, propeller, paint, decal, glass, wheel, circle, hullSolids, wingSolid } from './airframe.js';
+import { Hull, panel, between, hinged, propeller, paint, decal, glass, wheel, circle, hullSolids, taperSolids, wingSolid } from './airframe.js';
 
 const WHITE = 0xd9d8d0, YELLOW = 0xd99a16, SLATE = 0x2a3136, GREY = 0x767f82, DARK = 0x1d2124;
 
@@ -228,8 +228,9 @@ export function makePelican({ stolen = true } = {}) {
   group.add(decal(hull.patch(4.2, -1.2, -0.52, 0.02, 14, 6), art), decal(hull.patch(-1.2, 4.2, Math.PI + 0.52, Math.PI - 0.02, 14, 6), art));
   const frames = fr.mesh();
   group.add(b.mesh(), frames);
-  solids.capsule(new V3(0, 0.1, -4.6), new V3(0, 0.14, 3.6), 1.06, { hull: 1 });
-  solids.capsule(new V3(0, 0.3, 4.2), new V3(0, 0.62, 6.4), 0.66, { hull: 1 });
+  solids.capsule(new V3(0, 0.1, -3.6), new V3(0, 0.2, 2.6), 1.06, { hull: 1 });
+  taperSolids(solids, hull, -5.5, -3.6, 3);
+  taperSolids(solids, hull, 2.6, 8, 5);
   solids.box(new V3(0, 0.9, -1), new V3(0.62, 0.36, 3.2), null, { hull: 1 });
   parts.beacon = [lamp(group, 0, 4.4, 8.3, 0xff2010), lamp(group, 0, -0.9, 0.5, 0xff2010)];
   parts.strobe = [lamp(group, 10.02, 1.55, -0.6, 0xffffff), lamp(group, -10.02, 1.55, -0.6, 0xffffff)];
@@ -286,6 +287,8 @@ export function makeHeron({ stolen = true } = {}) {
     for (let i = 0; i < 5; i++) b.box(s * 0.62, 2.18, -4.8 + i * 2.5, 0.14, 0.05, 0.6);
   }
   // Forward bulkhead with the flight-deck door
+  const wall = hull.rings(2, N, -6.4, -6.38, -0.06)[0];
+  b.use(0x3d4442, S.sheet).loft([wall, wall.map((q) => [q[0] * 0.02, 0.3 + (q[1] - 0.3) * 0.02, q[2]])]);
   b.use(0x474e4c, S.sheet).box(-1.32, 0.3, -6.3, 1.7, 3.9, 0.1).box(1.32, 0.3, -6.3, 1.7, 3.9, 0.1).box(0, 1.55, -6.3, 0.96, 1.5, 0.1);
   b.use(0x2b3134, S.paint).box(0, -0.42, -6.34, 0.94, 2.3, 0.06).use(0xd0a526, S.fresh).box(0.3, -0.45, -6.28, 0.07, 0.3, 0.05);
   // Sponsons
@@ -414,13 +417,13 @@ export function makeHeron({ stolen = true } = {}) {
   const frames = fr.mesh();
   group.add(b.mesh(), frames);
   // Collision: hollow hull, floor, bulkhead, nose
-  hullSolids(solids, hull, -6.4, 5.9, { slabs: 14, thick: 0.22, tag: { hull: 1 } });
+  hullSolids(solids, hull, -8.8, 5.9, { slabs: 14, thick: 0.22, tag: { hull: 1 } });
   hullSolids(solids, hull, 5.9, 10.6, { slabs: 14, thick: 0.2, skip: (a) => a > 3.66 && a < 5.76, tag: { hull: 1 } });
   solids.box(new V3(0, -1.78, 0), new V3(1.95, 0.2, 6.3), null, { floor: 1 });
   for (const s of [-1, 1]) solids.box(new V3(s * 1.8, -1.2, -1.4), new V3(0.26, 0.12, 4.3), null, { seat: 1 });
   solids.box(new V3(0, 0.3, -6.5), new V3(2.1, 2.2, 0.2), null, { door: 1 });
-  solids.capsule(new V3(0, -0.25, -11.6), new V3(0, 0.1, -8.2), 2.12, { hull: 1 });
-  solids.capsule(new V3(0, 1.5, 11.6), new V3(0, 2.2, 14.2), 0.95, { hull: 1 });
+  taperSolids(solids, hull, -13.6, -8.5, 5); // ends short of the bay: the last ball reaches the bulkhead
+  taperSolids(solids, hull, 10.5, 15.8, 4, { max: 0.95 }); // the boom over the ramp; the way in stays clear
   parts.beacon = [lamp(group, 0, 9.75, 15.4, 0xff2010, 0.14), lamp(group, 0, -2.1, -3, 0xff2010, 0.14)];
   parts.strobe = [lamp(group, 19.65, 2.98, 0, 0xffffff, 0.14), lamp(group, -19.65, 2.98, 0, 0xffffff, 0.14)];
   lamp(group, 19.6, 2.95, -0.8, 0x18ff50, 0.12);
@@ -515,8 +518,8 @@ export function makeGannet({ stolen = true } = {}) {
   const frames = fr.mesh();
   group.add(b.mesh(), frames);
   solids.capsule(new V3(0, 0, -15.6), new V3(0, 0.05, 9.4), 2.82, { hull: 1 });
-  solids.capsule(new V3(0, 0.6, 12), new V3(0, 1.5, 17), 1.85, { hull: 1 });
-  solids.capsule(new V3(0, -0.3, -18.6), new V3(0, -0.1, -16), 2.2, { hull: 1 });
+  taperSolids(solids, hull, 9.4, 20.6, 6);
+  taperSolids(solids, hull, -20.8, -15.6, 5);
   parts.beacon = [lamp(group, 0, 3.0, 1, 0xff2010, 0.18), lamp(group, 0, -2.9, -3, 0xff2010, 0.18)];
   parts.strobe = [lamp(group, 22.1, 1.55, 6, 0xffffff, 0.18), lamp(group, -22.1, 1.55, 6, 0xffffff, 0.18)];
   lamp(group, 22, 1.5, 4.8, 0x18ff50, 0.16);
