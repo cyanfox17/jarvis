@@ -99,7 +99,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .menu::before { content: ""; position: fixed; inset: 0; background: linear-gradient(96deg, rgba(9, 20, 26, 0.86) 0, rgba(9, 20, 26, 0.66) 34%, rgba(9, 20, 26, 0) 66%); pointer-events: none; }
 .menu.full::before { background: rgba(9, 20, 26, 0.8); }
 .screen { position: relative; width: min(620px, 100%); margin: auto 0; }
-h1 { font: 700 clamp(84px, 13vw, 176px)/0.8 var(--tall); letter-spacing: -0.02em; margin-left: -0.04em; padding-bottom: 0.16em; }
+h1 { font: 700 clamp(76px, min(13vw, 18vh), 176px)/0.8 var(--tall); letter-spacing: -0.02em; margin-left: -0.04em; padding-bottom: 0.16em; }
 h2 { font: 700 clamp(40px, 5.4vw, 68px)/0.95 var(--tall); text-wrap: balance; }
 h3 { font: 600 21px/1.2 var(--tall); }
 .lead { margin-top: 20px; max-width: 32em; font-size: 18px; line-height: 1.5; text-wrap: pretty; }
@@ -197,6 +197,15 @@ legend { padding: 0; font-size: 15px; margin-bottom: 8px; }
 @media (orientation: portrait) {
   .on-touch:not(.cine) .low { bottom: auto; top: calc(118px + var(--t)); width: calc(100vw - 32px); flex-direction: column-reverse; justify-content: flex-end; }
   .on-touch .boss { top: calc(66px + var(--t)); }
+}
+/* Low windows: the whole board without scrolling */
+@media (max-height: 740px) and (min-width: 640px) {
+  .menu { padding-top: calc(2vh + 8px + var(--t)); padding-bottom: calc(14px + var(--b)); }
+  .lead { margin-top: 12px; font-size: 17px; }
+  .bay { margin-top: 22px; gap: 6px; }
+  .links, .stack { margin-top: 16px; }
+  .strip { min-height: 56px; }
+  .strip > span { padding-block: 5px; }
 }
 @media (max-height: 460px) {
   h1 { font-size: 72px; }
