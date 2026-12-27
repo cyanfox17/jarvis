@@ -24,6 +24,8 @@ export class Hud {
     this.aim = { x: 0, y: 0, k: 0, s: 18 };
     this.k = 0;
     this.quiet = 0; // seconds left with the instruments dead
+    this.taken = []; // boxes already filled, this frame: x0, y0, x1, y1, is it the flight marker, whose mark is it
+    this.spots = new WeakMap(); // where each mark's name was put last
     this.el = Object.fromEntries(['goal', 'goalText', 'prompt', 'promptKeys', 'promptText', 'radio', 'radioWho', 'radioText', 'boss', 'bossName', 'bossBar', 'notice', 'verdict', 'verdictText', 'verdictHint', 'card', 'cardName', 'cardNote', 'low'].map((k) => [k, $(k)]));
     this.note = 0;
     this.resize();
@@ -92,6 +94,30 @@ export class Hud {
     c.fillText(s, x, y);
     c.globalAlpha = 1;
   }
+  width(s, size = 14, bold = false) {
+    this.c.font = `${bold ? 700 : 400} ${size}px ${FONT}`;
+    return this.c.measureText(s).width;
+  }
+  /** Writes a line that other words must keep off. */
+  line(s, x, y, o) {
+    this.text(s, x, y, o);
+    const w = this.width(s, o.size, o.bold), x0 = o.align === 'right' ? x - w : x;
+    this.taken.push([x0, y - 8, x0 + w, y + 8]);
+  }
+  /** The first of these spots for a mark's name that covers nothing. `shy`: of the flight marker, too. */
+  place(mark, spots, half, dt, shy) {
+    const was = this.spots.get(mark) || { i: 0, age: 9 };
+    const free = (s, pad, all) => s && !this.taken.some(([x0, y0, x1, y1, soft, own]) => (all || !soft) && own !== mark && s[0] + half + pad > x0 && s[0] - half - pad < x1 && s[1] + 8 + pad > y0 && s[1] - 8 - pad < y1);
+    // Names do not hop about: one that has just moved stays, even if the flight marker brushes it,
+    // and goes back to a better spot only when that is well clear
+    const settled = (was.age += dt) > 2.5, stuck = !free(spots[was.i], 0, false);
+    let i = spots.findIndex((s, i) => (i === was.i ? free(s, 0, shy && settled) : (settled || stuck) && free(s, i < was.i ? 16 : 4, shy)));
+    if (i < 0) i = spots[was.i] ? was.i : 0;
+    this.spots.set(mark, i === was.i ? was : { i, age: 0 });
+    const [x, y] = spots[i];
+    this.taken.push([x - half, y - 8, x + half, y + 8, false, mark]);
+    return spots[i];
+  }
 
   // ---------------------------------------------------------------- each frame
   update(dt, { game: G, camera, rig, playing, cine }) {
@@ -102,10 +128,11 @@ export class Hud {
     this.k = damp(this.k, live ? 1 : 0, live ? 5 : 14, dt);
     c.setTransform(this.d, 0, 0, this.d, 0, 0);
     c.clearRect(0, 0, this.w, this.h);
+    this.taken.length = 0;
     if (this.k > 0.02 && playing) {
       if (seat) this.flying(dt, G, p.base, rig.cockpit);
       else this.onFoot(dt, G, p);
-      this.markers(G, p, seat);
+      this.markers(dt, G, p, seat);
     }
     this.words(dt, G, p, seat, playing, cine, rig.cockpit);
   }
@@ -250,6 +277,7 @@ export class Hud {
       _q.copy(craft.pos).addScaledVector(_f, 1500 / v);
       if (this.at(_q, _o)) {
         const s = small ? 7 : 8;
+        this.taken.push([_o.x - s * 2.4, _o.y - s * 1.7, _o.x + s * 2.4, _o.y + s, true]);
         c.beginPath();
         c.arc(_o.x, _o.y, s, 0, 7);
         c.moveTo(_o.x - s, _o.y);
@@ -276,8 +304,8 @@ export class Hud {
     this.tape({ x: this.w - edge, y: y0, h: H, side: -1, v: craft.pos.y + sp.gear[1][1], unit: 'm', per: 0.62, step: 50, floor: craft.pos.y - gnd + sp.gear[1][1], k });
     // Climb, height above ground
     const rx = this.w - edge, below = y0 + (small ? 26 : H / 2 + 20);
-    this.text(`${vs >= 0.05 ? '+' : vs <= -0.05 ? '−' : ''}${Math.abs(vs).toFixed(1)} m/s`, rx, below, { align: 'right', a: k * 0.9, size: 13, col: f.airTime > 3 && gnd < 60 && vs < -5 ? HOT : null });
-    if (gnd < 400 && !f.onGround) this.text(`${Math.round(gnd)} m to ${small ? '' : 'the '}ground`, rx, below + 19, { align: 'right', a: k * 0.8, size: 13 });
+    this.line(`${vs >= 0.05 ? '+' : vs <= -0.05 ? '−' : ''}${Math.abs(vs).toFixed(1)} m/s`, rx, below, { align: 'right', a: k * 0.9, size: 13, col: f.airTime > 3 && gnd < 60 && vs < -5 ? HOT : null });
+    if (gnd < 400 && !f.onGround) this.line(`${Math.round(gnd)} m to ${small ? '' : 'the '}ground`, rx, below + 19, { align: 'right', a: k * 0.8, size: 13 });
     // Power, flaps, wheels
     const tx = edge, dead = !f.engineOk.some(Boolean), bits = [];
     if (dead) bits.push('No engines');
@@ -285,7 +313,7 @@ export class Hud {
     if (f.flapTarget > 0.02) bits.push(f.flapTarget > 0.9 ? 'Flaps full' : 'Flaps half');
     if (!sp.fixedGear) bits.push(f.gear > 0.98 ? 'Wheels down' : f.gear > 0.02 ? 'Wheels moving' : 'Wheels up');
     if (G.flareStock > 0) bits.push(`${G.flareStock} flares`);
-    bits.forEach((b, i) => this.text(b, tx, below + i * 19, { align: 'left', a: k * (i ? 0.8 : 0.95), size: 13, col: b === 'No engines' ? HOT : null }));
+    bits.forEach((b, i) => this.line(b, tx, below + i * 19, { align: 'left', a: k * (i ? 0.8 : 0.95), size: 13, col: b === 'No engines' ? HOT : null }));
     if (f.stalled > 0.2 && !f.onGround) this.text('Stall. Nose down', cx, cy + 74, { size: 17, bold: true, a: k, col: HOT });
     else if (G.astray) this.text('Turn back. This is the edge of the chart', cx, cy + 74, { size: 16, bold: true, a: k, col: HOT });
   }
@@ -346,6 +374,8 @@ export class Hud {
     const u = c.measureText(unit).width + 6, x1 = side > 0 ? x + pad : x - pad - u - w;
     this.text(txt, x1, y, { size, bold: true, a: k, align: 'left', col: low1 ? HOT : null });
     this.text(unit, x1 + w + 6, y + 4, { size: 13, a: k * 0.85, align: 'left' });
+    this.taken.push([x1 - 2, y - 13, x1 + w + u, y + 13]);
+    if (h) this.taken.push(side > 0 ? [x - 6, y - h / 2, x + 46, y + h / 2] : [x - 46, y - h / 2, x + 6, y + h / 2]);
   }
   /** A line on the real horizon, either side of centre, with two rungs above and below. */
   horizon(k, cockpit) {
@@ -383,7 +413,7 @@ export class Hud {
       // Too far away or seen edge-on, a gate is only a squiggle: leave it out
       const seen = smooth(5, 13, Math.min(Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]), Math.hypot(pts[0][0] - pts[3][0], pts[0][1] - pts[3][1])));
       const a = k * seen * (near ? 1 : 0.62 - shown * 0.08);
-      if (near && ok) this.gate = seen;
+      if (near && ok && pts.every(([x, y]) => x > 0 && x < this.w && y > 0 && y < this.h)) this.gate = seen;
       shown++;
       if (!ok || a < 0.02) continue;
       c.beginPath();
@@ -458,10 +488,10 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- objective markers
-  markers(G, p, seat) {
-    const list = G.marks.slice(), said = [];
-    if (G.goalMark) list.push(G.goalMark);
-    for (const m of list) {
+  markers(dt, G, p, seat) {
+    const names = [];
+    this.clear = seat ? damp(this.clear || 0, this.gate || 0, 3, dt) : 0;
+    for (const m of G.goalMark ? [...G.marks, G.goalMark] : G.marks) {
       const at = typeof m.at === 'function' ? m.at() : m.at;
       if (!at) continue;
       const d = at.distanceTo(p.pos);
@@ -473,10 +503,10 @@ export class Hud {
       const front = this.at(_q.copy(at).setY(at.y + lift), _o), c = this.c;
       const mx = 46, top = Math.min(92, this.h * 0.16), bot = Math.min(this.small ? 190 : 120, this.h * 0.24);
       const inside = front && _o.x > mx && _o.x < this.w - mx && _o.y > top && _o.y < this.h - bot;
-      const far = d > 1500 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
+      const far = m.blind ? '' : d > 1500 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
       if (inside) {
         // On the approach the gates point the way: no diamond on top of the runway lights
-        const s = 6.5, clear = seat && m === G.goalMark ? this.gate || 0 : 0, kd = k * (1 - clear);
+        const s = 6.5, clear = m === G.goalMark ? this.clear : 0, kd = k * (1 - clear);
         if (kd > 0.03) {
           c.beginPath();
           c.moveTo(_o.x, _o.y - s);
@@ -489,19 +519,17 @@ export class Hud {
           c.fillStyle = m.kind === 'drop' ? '#fff' : HOT;
           c.fill();
           c.globalAlpha = 1;
+          this.taken.push([_o.x - s, _o.y - s, _o.x + s, _o.y + s, false, m]);
         }
-        const name = m.label || '';
-        // Marks in a line share a direction: stack their names instead of printing one on another
-        let ty = _o.y - lerp(19, 46, clear);
-        while (said.some(([x, y]) => Math.abs(x - _o.x) < 110 && Math.abs(y - ty) < 17)) ty -= 17;
-        said.push([_o.x, ty]);
-        this.text(name ? `${name}  ${far}` : far, _o.x, ty, { size: 13, a: k * 0.95, bold: !!name });
+        names.push({ m, d, k, far, clear, mx: _o.x, my: _o.y });
       } else {
         // Off the picture: an arrow at the edge
         const cx = this.w / 2, cy = this.h / 2;
         let dx = _o.x - cx, dy = _o.y - cy;
         if (!front) dy = Math.abs(dy) + 40;
-        const q = Math.min((this.w / 2 - mx) / Math.max(1, Math.abs(dx)), (dy < 0 ? cy - top : cy - bot) / Math.max(1, Math.abs(dy))), x = cx + dx * q, y = cy + dy * q, a = Math.atan2(dy, dx);
+        const q = Math.min((this.w / 2 - mx) / Math.max(1, Math.abs(dx)), (dy < 0 ? cy - top : cy - bot) / Math.max(1, Math.abs(dy))), x = cx + dx * q, a = Math.atan2(dy, dx);
+        let y = cy + dy * q;
+        for (const [x0, y0, x1, y1] of this.taken) if (x + 74 > x0 && x - 74 < x1 && y + 14 > y0 && y - 14 < y1) y = y1 + 18;
         c.save();
         c.translate(x, y);
         c.rotate(a);
@@ -519,8 +547,24 @@ export class Hud {
         c.globalAlpha = 1;
         c.restore();
         const u = Math.cos(a);
-        this.text(far, x - u * 20, y - Math.sin(a) * 22, { size: 13, a: k * 0.9, align: u < -0.5 ? 'left' : u > 0.5 ? 'right' : 'center' });
+        this.text(far || m.label, x - u * 20, y - Math.sin(a) * 22, { size: 13, a: k * 0.9, align: u < -0.5 ? 'left' : u > 0.5 ? 'right' : 'center' });
       }
+    }
+    // A name goes above its mark, or in the air under it, the nearest first. Only an instrument in
+    // the way sends it to one side. Marks in a line share a direction, so names can stack up, too.
+    names.sort((a, b) => a.d - b.d);
+    for (const { m, k, far, clear, mx, my } of names) {
+      const name = m.label || '', words = name && far ? `${name}  ${far}` : name || far, half = this.width(words, 13, !!name) / 2 + 3;
+      const x = clamp(mx, half + 6, this.w - half - 6), y = my - lerp(seat ? 28 : 19, 46, clear), spots = [[x, y]], shy = seat && clear < 0.3;
+      if (seat) {
+        let a = Infinity, b = -Infinity;
+        for (const t of this.taken) if (!t[4] && !t[5] && t[2] > x - half - 24 && t[0] < x + half + 24 && t[3] > y - 32 && t[1] < y + 32) (a = Math.min(a, t[0])), (b = Math.max(b, t[2]));
+        spots.push([x, my + lerp(22, 40, clear)]);
+        for (const at of [mx - half + 8, mx + half - 8, a - half - 12, b + half + 12]) spots.push(a < b && at > half + 5 && at < this.w - half - 5 && [at, y]);
+      }
+      for (let n = 1; n < 5; n++) spots.push([x, y - n * 17]);
+      const [tx, ty] = this.place(m, spots, half, dt, shy);
+      this.text(words, tx, ty, { size: 13, a: k * 0.95, bold: !!name });
     }
   }
 }

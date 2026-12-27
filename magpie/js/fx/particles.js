@@ -30,7 +30,10 @@ void main() {
   vec2 q = clamp(vUv + (n.gb - .5) * .16, .004, .996);
   vec2 uv = vec2((cell.x + q.x) / 4., (cell.y + 1. - q.y) / 6.);
   float a = texture2D(uPuffs, uv + vec2(0., 2. / 3.)).r;
-  a = clamp(a - (1. - a) * n.b * .8, 0., 1.) * vD.w * vNear;
+  a = clamp(a - (1. - a) * n.b * .8, 0., 1.);
+  // Mist has no outline
+  if (vD.z - id > .2) a = smoothstep(1., .05, length(vUv * 2. - 1.)) * smoothstep(.15, .85, n.b * .6 + n.g * .4);
+  a *= vD.w * vNear;
   if (a < .004) discard;
   float bed = texelFetch(uHeight, ivec2(clamp((vP.xz * ${(1 / WORLD.size).toExponential(8)} + .5) * 2048., 0., 2047.)), 0).r;
   a *= smoothstep(-.2, vD.x * .35 + .2, vP.y - max(bed, 0.));
@@ -107,9 +110,9 @@ export class Fx {
     this.ground = () => 0;
   }
 
-  smoke(p, v, { size = 1, grow = 3, life = 2, alpha = 0.5, color = [0.8, 0.8, 0.8], heat = 0, rise = 0, drag = 1.2, spin = 0.4 } = {}) {
+  smoke(p, v, { size = 1, grow = 3, life = 2, alpha = 0.5, color = [0.8, 0.8, 0.8], heat = 0, rise = 0, drag = 1.2, spin = 0.4, soft = false } = {}) {
     if (this.smokes.length >= this.maxS) this.smokes.shift();
-    this.smokes.push({ p: p.clone(), v: v ? v.clone() : new V3(), size, grow, life, t: 0, alpha, color, heat, rise, drag, rot: rand(0, 6.28), spin: rand(-spin, spin), id: (Math.random() * 8) | 0, d: 0 });
+    this.smokes.push({ p: p.clone(), v: v ? v.clone() : new V3(), size, grow, life, t: 0, alpha, color, heat, rise, drag, rot: rand(0, 6.28), spin: rand(-spin, spin), id: ((Math.random() * 8) | 0) + (soft ? 0.3 : 0), d: 0 });
   }
   glow(a, b, { width = 0.05, color = [3, 2, 1], life = 0.1, v = null, gravity = 0, fade = true, trail = 0 } = {}) {
     if (this.glows.length >= this.maxG) this.glows.shift();

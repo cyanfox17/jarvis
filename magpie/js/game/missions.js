@@ -382,7 +382,7 @@ export const storr = {
     c.pilot.shake = 0.04;
     const left = () => c.crew.filter((g) => g.alive).length;
     G.goal('Clear the hold', () => c.crew.filter((g) => g.alive).sort((a, b) => a.pos.distanceToSquared(p.pos) - b.pos.distanceToSquared(p.pos))[0]?.pos || c.pos, 'Crew');
-    G.teach('act', 'Punch, or hook a man to pull him to you', () => left() < 3);
+    G.teach('act', 'Punch, or hook one of the crew to pull them in', () => left() < 3);
     yield () => {
       if (p.base !== c && p.hook.craft !== c && p.pos.distanceTo(c.pos) > 280) G.lose('You fell out of the Heron');
       return !left() || G.over;
@@ -651,6 +651,7 @@ export const lanterns = {
     G.strip = s;
     G.pathGuide = { strip: s, slope: 4.6, glide: true };
     G.goal('Glide to Hallam', aimPoint(s), 'Hallam');
+    G.goalMark.blind = true; // no power at Hallam, so nothing there to measure the distance by
     G.say('Teo', 'Gannet, I see no exhaust. Are your engines running?');
     G.say('Magpie', 'No. All four are out. He dumped the fuel.');
     G.teach('pitch', 'No engines: trade height for speed. Keep near 80 metres a second', () => f.airTime > 9, 5);
@@ -664,9 +665,11 @@ export const lanterns = {
     G.say('Magpie', 'Instruments are out. I am in cloud. Give me a moment.');
     yield 0.7;
     const off = clamp(((f.heading - s.heading + 540) % 360) - 180, -22, 22), d = bearing(s.heading + off), aim = fix(s, 0, 0);
+    c.pos.y = Math.min(c.pos.y, 775); // half a minute of grey would be plenty in real life, too
     const back = (c.pos.y - s.y) / Math.tan(5 * DEG);
     c.pos.x = aim.x - d.x * back;
     c.pos.z = aim.z - d.z * back;
+    G.say('Teo', 'I have lost you, Magpie. The cloud ends at seven hundred. Hold your speed and wait for it.');
     G.dark = true;
     G.world.emit('dark');
     yield () => c.pos.y < 690 || flat(c.pos, s) < 6600;

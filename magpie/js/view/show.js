@@ -218,7 +218,18 @@ export class Show {
     // Cloud: the view closes in
     const inCloud = this.clouds.inside(camP);
     this.mist = damp(this.mist, inCloud, 2.6, real);
-    U.uMist.value = this.mist < 0.01 ? 0 : 0.028 * this.mist * this.mist;
+    // It thickens and thins as you go through, and tatters of it rush past
+    const s = camP.x * 0.011 + camP.z * 0.0127 + camP.y * 0.02, lumps = Math.sin(s) * 0.5 + Math.sin(s * 2.7 + 1.3) * 0.3 + Math.sin(s * 5.9) * 0.2;
+    U.uMist.value = this.mist < 0.01 ? 0 : 0.028 * this.mist * this.mist * (1 + lumps * (rig.reduced ? 0.15 : 0.62));
+    const going = seat ? seat.vel : p.vel;
+    if (this.mist > 0.3 && !rig.reduced && going.lengthSq() > 400 && (this.wisp = (this.wisp || 0) + dt) > (stage.tier.low ? 0.13 : 0.07)) {
+      this.wisp = 0;
+      _b.set(-going.z, 0, going.x).normalize();
+      const wide = seat ? seat.model.size : 8, shade = rand(0.9, 1.35) * (1 + U.uDark.value * 1.4);
+      _a.copy(camP).addScaledVector(going, rand(0.7, 1.2)).addScaledVector(_b, rand(-wide, wide) * 1.2);
+      _a.y += rand(-0.5, 0.4) * wide;
+      fx.smoke(_a, null, { size: wide * rand(0.2, 0.42), grow: wide * 0.14, life: 2, alpha: 0.95 * this.mist, color: [shade, shade, shade], spin: 0.2, soft: true });
+    }
     // Electricity spreading through the town
     if (this.power !== this.powerWant) {
       this.power = this.powerWant > this.power ? Math.min(this.powerWant, this.power + real * 520) : this.powerWant;
