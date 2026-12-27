@@ -124,7 +124,7 @@ export class Player {
 
   // ---------------------------------------------------------------- main step
   step(dt, input) {
-    const w = this.world, h = this.hook;
+    const h = this.hook;
     this.t += dt;
     this.sinceHit += dt;
     this.leftT = (this.leftT ?? 9) + dt;

@@ -43,7 +43,7 @@ run(2.5);
 check('stands on the crane walkway', p.state === 'ground' && p.pos.y > 38, `y ${f(p.pos.y)}`);
 let far = p.pos.z, t = 0, falls = 0;
 {
-  let i = 1, phase = 'aim', wait = 0;
+  let i = 1, wait = 0;
   pad.move.y = 1;
   t = run(60, () => {
     const c = CRANES[i];

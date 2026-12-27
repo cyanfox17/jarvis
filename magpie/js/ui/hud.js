@@ -117,7 +117,9 @@ export class Hud {
     // Radio
     const r = playing || cine ? G.radio : null;
     show(e.radio, !!r);
+    // Out of the way: above the instruments, or beside the landing mark during the drop
     this.el.low.classList.toggle('up', seat && !!cockpit && !cine);
+    this.el.low.classList.toggle('aside', seat && !cockpit && !!G.aimPoint && !cine && dev !== 'touch');
     this.el.low.classList.toggle('fly', seat && !cine);
     if (r) {
       put(e.radioWho, r.who);
@@ -275,7 +277,7 @@ export class Hud {
     // Climb, height above ground
     const rx = this.w - edge, below = y0 + (small ? 26 : H / 2 + 20);
     this.text(`${vs >= 0.05 ? '+' : vs <= -0.05 ? '−' : ''}${Math.abs(vs).toFixed(1)} m/s`, rx, below, { align: 'right', a: k * 0.9, size: 13, col: f.airTime > 3 && gnd < 60 && vs < -5 ? HOT : null });
-    if (gnd < 400 && !f.onGround) this.text(`${Math.round(gnd)} m to the ground`, rx, below + 19, { align: 'right', a: k * 0.8, size: 13 });
+    if (gnd < 400 && !f.onGround) this.text(`${Math.round(gnd)} m to ${small ? '' : 'the '}ground`, rx, below + 19, { align: 'right', a: k * 0.8, size: 13 });
     // Power, flaps, wheels
     const tx = edge, dead = !f.engineOk.some(Boolean), bits = [];
     if (dead) bits.push('No engines');

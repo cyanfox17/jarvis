@@ -1,6 +1,6 @@
 // The camera operator. Close on foot, wide on the line, far behind an aircraft, inside the
 // cockpit, or on rails for title and landing shots. It never goes through a wall.
-import { THREE, V3, Q4, clamp, lerp, damp, smooth, angleTo, UP } from '../core/math.js';
+import { THREE, V3, Q4, DEG, clamp, lerp, damp, smooth, angleTo, UP } from '../core/math.js';
 import { headingYaw } from '../actors/player.js';
 
 export class Rig {
@@ -21,7 +21,7 @@ export class Rig {
     this.cockpit = false;
     this.landing = false; // set when there is a runway to look at
     this.lift = 0;
-    this.dropping = false; // set while there is cargo to put on a mark below
+    this.dropping = null; // where cargo let go now would land, while there is some to drop
     this.tilt = 0;
     this.cine = null;
     this.step = 0;
@@ -206,8 +206,14 @@ export class Rig {
     c.up.copy(_u);
     c.lookAt(_a.copy(pivot).addScaledVector(_d, -size));
     // An airdrop is aimed at the ground: tip the picture down without moving the aircraft in front of it
-    this.tilt = damp(this.tilt, this.dropping ? 1 : 0, 0.9, dt);
-    if (this.tilt > 0.002) c.quaternion.multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), -0.17 * this.tilt));
+    // in it, as far as it takes to see where the cargo would land
+    let tip = 0;
+    if (this.dropping) {
+      _c.subVectors(this.dropping, this.pos).applyQuaternion(_q.copy(c.quaternion).invert());
+      tip = clamp(Math.atan2(-_c.y, -_c.z) - Math.atan(Math.tan((c.fov / 2) * DEG) * (c.aspect < 1 ? 0.5 : 0.74)), 0.1, 0.34);
+    }
+    this.tilt = damp(this.tilt, tip, 1.4, dt);
+    if (this.tilt > 0.002) c.quaternion.multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), -this.tilt));
     this.setFov(damp(c.fov, this.widen(lerp(56, 70, smooth(f.spec.vr, f.spec.vne, f.speed))), 3, dt));
     this.rumble = clamp(f.speed / f.spec.vne) * 0.12 + f.stalled * 0.8 + (ground ? clamp(f.speed / 40) * 0.3 : 0);
   }

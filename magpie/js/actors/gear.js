@@ -168,7 +168,7 @@ export class Wingsuit {
   /** t is time, flutter 0..1 */
   update(t, flutter = 0.3) {
     if (this.open <= 0.04) return;
-    const { j } = this.fig, { N, M } = this, o = this.open;
+    const { j } = this.fig, o = this.open;
     [['L', -1], ['R', 1]].forEach(([s, sg], w) => {
       // Leading edge runs shoulder-elbow-wrist, trailing edge from the shin.
       const A = j['arm' + s], E = j['fore' + s], W = j['hand' + s], H = _h.copy(j['thigh' + s]), K = _k.lerpVectors(j['shin' + s], j['foot' + s], 0.55);

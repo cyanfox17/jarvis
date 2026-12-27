@@ -1,5 +1,5 @@
 // Renderer and the film: HDR scene, bloom, sun shafts, tone curve, grain, speed blur.
-import { THREE, V3, clamp, damp } from '../core/math.js';
+import { THREE, V3, clamp } from '../core/math.js';
 import { Pass, U } from './air.js';
 
 const DOWN = /* glsl */ `

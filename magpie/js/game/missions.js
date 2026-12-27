@@ -122,7 +122,7 @@ export const harbour = {
   },
 
   *yard(G) {
-    const p = G.player, tip = new V3(LOADER.x - 26, Y + 36, LOADER.z), c = this.plane;
+    const p = G.player, tip = new V3(LOADER.x - 26, Y + 36, LOADER.z);
     let let1 = 0;
     G.world.on1('release', () => let1++);
     G.goal('Swing north to the ore loader', tip, 'Ore loader');
@@ -402,7 +402,7 @@ export const storr = {
   },
 
   *shrikes(G) {
-    const p = G.player, c = this.plane, f = c.flight, church = KNOLLS[0];
+    const p = G.player, c = this.plane, church = KNOLLS[0];
     if (p.base !== c) return;
     G.water = 'fail';
     c.rampTarget = 0;
@@ -415,7 +415,7 @@ export const storr = {
       return way[leg];
     }, 'Ansa');
     G.say('Dray', 'That is two of my aircraft. Shrikes, put it in the water.');
-    let first = true, sent = 0;
+    let first = true;
     const back = () => _p.copy(c.vel).setY(0).normalize();
     const send = (n, rounds) => {
       for (let i = 0; i < n; i++) {
@@ -424,7 +424,6 @@ export const storr = {
         at.z += d.x * (i ? -500 : 500);
         at.y += 160;
         G.drone(at, d.clone().multiplyScalar(130), rounds);
-        sent++;
       }
     };
     yield 2.5;
@@ -456,7 +455,7 @@ export const storr = {
   },
 
   *drop(G) {
-    const p = G.player, c = this.plane, f = c.flight;
+    const p = G.player, c = this.plane;
     if (p.base !== c) return;
     G.water = 'fail';
     c.rampTarget = 1;

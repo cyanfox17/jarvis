@@ -5,7 +5,7 @@ import { Build, S, surfaceMaterial } from '../gfx/build.js';
 import { Solids } from '../world/solids.js';
 import { Hull, panel, between, hinged, propeller, paint, decal, glass, wheel, circle, hullSolids, taperSolids, wingSolid } from './airframe.js';
 
-const WHITE = 0xd9d8d0, YELLOW = 0xd99a16, SLATE = 0x2a3136, GREY = 0x767f82, DARK = 0x1d2124;
+const WHITE = 0xd9d8d0, YELLOW = 0xd99a16, SLATE = 0x2a3136, GREY = 0x767f82;
 
 // ---- Lettering ----
 /** The relief agency's name, rolled over with Dray's paint but not well enough to hide it. */
@@ -41,15 +41,6 @@ const sideArt = (over) => paint(1024, 192, (g, w, h) => {
   g.fillStyle = '#282f33';
   for (const x of [402, 470, 540, 601]) g.fillRect(x, 28, 6, 138);
 });
-const tailArt = (code) => paint(256, 128, (g, w, h) => {
-  g.clearRect(0, 0, w, h);
-  g.fillStyle = '#c9c6ba';
-  g.font = '700 84px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(code, w / 2, h / 2 + 4);
-});
-
 function windows(hull, group, zs, a, w, h) {
   const geos = [];
   for (const z of zs) for (const s of [1, -1]) {

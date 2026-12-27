@@ -98,7 +98,7 @@ export class FightBot {
     this.g = game;
   }
   step(dt, pad, at = null) {
-    const g = this.g, p = g.player, c = p.base, t = g.world.time;
+    const g = this.g, p = g.player, c = p.base;
     pad.held.reel = false;
     pad.move.x = pad.move.y = 0;
     if (p.state === 'line') return void (pad.held.reel = true);
