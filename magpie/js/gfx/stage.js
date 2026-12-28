@@ -1,6 +1,7 @@
 // Renderer and the film: HDR scene, bloom, sun shafts, tone curve, grain, speed blur.
 import { THREE, V3, clamp } from '../core/math.js';
 import { Pass, U } from './air.js';
+import { Pace } from './pace.js';
 
 const DOWN = /* glsl */ `
 varying vec2 vUv; uniform sampler2D uTex; uniform vec2 uPx; uniform float uFirst;
@@ -76,11 +77,67 @@ void main() {
   gl_FragColor = vec4(mix(col, uFadeCol, uFade), 1.);
 }`;
 
+/** A phone or a tablet: a dense little screen, held close. */
+export const inHand = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+
+// `dpr` and `hand`: the most pixels drawn per page pixel, on a desk and in the hand.
+// `sharp`: how much of that is drawn at best, at least for 60 frames a second, and at least for 30.
 export const TIERS = {
-  low: { low: true, dpr: 1, samples: 0, scale: 0.8, shadow: 1024, clouds: 0.45, shafts: false },
-  medium: { low: false, dpr: 1.25, samples: 2, scale: 0.9, shadow: 2048, clouds: 0.75, shafts: true },
-  high: { low: false, dpr: 2, samples: 4, scale: 1, shadow: 2048, clouds: 1, shafts: true },
+  low: { low: true, dpr: 1, hand: 1.6, samples: 0, sharp: [0.8, 0.6, 0.4], shadow: 1024, clouds: 0.45, shafts: false },
+  phone: { low: true, dpr: 1, hand: 2, samples: 4, sharp: [1, 0.62, 0.42], shadow: 1024, clouds: 0.6, shafts: true },
+  medium: { low: false, dpr: 1.25, hand: 2, samples: 2, sharp: [0.9, 0.7, 0.5], shadow: 2048, clouds: 0.75, shafts: true },
+  high: { low: false, dpr: 2, hand: 2.5, samples: 4, sharp: [1, 0.7, 0.5], shadow: 2048, clouds: 1, shafts: true },
 };
+
+/** How many samples a pixel can be smoothed with, tried out for real: a chip that only claims to manage would show black. */
+function smoothing(r, want = 4) {
+  const gl = r.getContext(), S = 4, F = gl.FRAMEBUFFER, B = gl.RENDERBUFFER, made = [];
+  let n = 0;
+  try {
+    n = Math.max(0, ...[...(gl.getInternalformatParameter(B, gl.RGBA16F, gl.SAMPLES) || [])].filter((k) => k <= want));
+    const buffer = (format, spot) => {
+      const b = gl.createRenderbuffer();
+      made.push(() => gl.deleteRenderbuffer(b));
+      gl.bindRenderbuffer(B, b);
+      gl.renderbufferStorageMultisample(B, n, format, S, S);
+      gl.framebufferRenderbuffer(F, spot, B, b);
+    };
+    const [from, to] = [0, 0].map(() => {
+      const f = gl.createFramebuffer();
+      made.push(() => gl.deleteFramebuffer(f));
+      return f;
+    });
+    if (n > 1) {
+      gl.bindFramebuffer(F, from);
+      buffer(gl.RGBA16F, gl.COLOR_ATTACHMENT0);
+      buffer(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
+      let ok = gl.checkFramebufferStatus(F) === gl.FRAMEBUFFER_COMPLETE;
+      gl.disable(gl.SCISSOR_TEST);
+      gl.colorMask(true, true, true, true);
+      gl.clearColor(0.25, 3, 0.5, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const t = gl.createTexture(), px = new Float32Array(4);
+      made.push(() => gl.deleteTexture(t));
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, S, S);
+      gl.bindFramebuffer(F, to);
+      gl.framebufferTexture2D(F, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
+      gl.blitFramebuffer(0, 0, S, S, 0, 0, S, S, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(F, to);
+      gl.readPixels(1, 1, 1, 1, gl.RGBA, gl.FLOAT, px);
+      ok &&= gl.getError() === gl.NO_ERROR && Math.abs(px[0] - 0.25) < 0.01 && Math.abs(px[1] - 3) < 0.02;
+      if (!ok) n = 0;
+    } else n = 0;
+  } catch {
+    n = 0;
+  }
+  made.forEach((f) => f());
+  while (gl.getError() && !gl.isContextLost());
+  r.resetState();
+  return n;
+}
 
 export class Stage {
   constructor(canvas, tier) {
@@ -92,11 +149,12 @@ export class Stage {
     r.shadowMap.enabled = true;
     r.shadowMap.type = this.tier.low ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     r.info.autoReset = false;
+    this.samples = smoothing(r);
     r.setClearColor(0x000000, 1);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.2, 110000);
-    this.scale = this.tier.scale;
-    this.cap = this.tier.scale;
+    this.hand = inHand();
+    this.pace = new Pace(...this.tier.sharp);
     this.levels = [];
     this.sums = [];
     this.down = new Pass(DOWN, { uTex: { value: null }, uPx: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
@@ -111,13 +169,13 @@ export class Stage {
       uTimeF: { value: 0 }, uGrain: { value: 0.022 }, uAspect: { value: 1 }, uGrey: { value: 0 },
     });
     this.fx = { speed: 0, hurt: 0, fade: 1, grey: 0, bloom: 1, exposure: 1 };
-    this.times = [];
     this.resize();
   }
 
   resize() {
     const w = Math.max(2, this.canvas.clientWidth || innerWidth), h = Math.max(2, this.canvas.clientHeight || innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, this.tier.dpr);
+    let dpr = Math.min(window.devicePixelRatio || 1, this.hand ? this.tier.hand : this.tier.dpr);
+    if (this.hand) dpr = Math.min(dpr, Math.max(1, Math.sqrt(2.2e6 / (w * h)))); // a tablet has more page to fill
     this.w = Math.round(w * dpr);
     this.h = Math.round(h * dpr);
     this.renderer.setPixelRatio(1);
@@ -128,11 +186,11 @@ export class Stage {
   }
 
   makeTargets() {
-    const w = Math.max(2, Math.round(this.w * this.scale)), h = Math.max(2, Math.round(this.h * this.scale));
+    const k = this.pace.now, w = Math.max(2, Math.round(this.w * k)), h = Math.max(2, Math.round(this.h * k));
     if (this.hdr && this.hdr.width === w && this.hdr.height === h) return;
     this.hdr?.dispose();
     [...this.levels, ...this.sums].forEach((l) => l.dispose());
-    this.hdr = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.tier.samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    this.hdr = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: Math.min(this.samples, this.tier.samples), minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.levels = []; // going down
     this.sums = []; // coming back up
     let a = w, b = h;
@@ -206,35 +264,14 @@ export class Stage {
   /** Changes picture quality on the fly. Shadow filtering and particle counts stay as they were at start. */
   setTier(name) {
     this.tier = TIERS[name];
-    this.scale = this.cap = this.tier.scale;
-    this.slow = 0;
+    this.pace.range(...this.tier.sharp);
     this.hdr?.dispose();
     this.hdr = null;
     this.resize();
   }
-  /** Trades resolution for frame rate. Called with real frame times in milliseconds. */
+  /** Trades sharpness for frame rate, where that works. Called with real frame times in milliseconds. */
   tune(ms) {
-    if (this.locked || ms > 250) return;
-    this.times.push(ms);
-    if (this.times.length < 45) return;
-    const mean = this.times.reduce((a, b) => a + b) / this.times.length;
-    this.times.length = 0;
-    const lo = this.tier.low ? 0.4 : 0.5;
-    if (mean > 21 && this.scale > lo) {
-      this.cap = this.scale;
-      this.scale = Math.max(lo, this.scale * (mean > 32 ? 0.75 : 0.88));
-      this.calm = 0;
-      this.makeTargets();
-    } else if (mean > 28 && this.scale <= lo) this.slow = (this.slow || 0) + 1; // nothing left to trade: the page may drop a tier
-    else if (mean < 17.4) {
-      this.calm = (this.calm || 0) + 1;
-      const next = Math.min(this.tier.scale, this.scale * 1.1);
-      if (this.calm > 6 && next > this.scale && next < this.cap * 0.99) {
-        this.scale = next;
-        this.calm = 0;
-        this.makeTargets();
-      }
-    }
+    if (!this.locked && this.pace.add(ms)) this.makeTargets();
   }
 }
 const _v = new V3(), _w = new V3();

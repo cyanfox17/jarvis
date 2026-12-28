@@ -38,6 +38,12 @@ export class Menu {
       }
     });
     this.padWas = {};
+    addEventListener('resize', () => this.fit());
+    document.fonts?.ready?.then?.(() => this.fit());
+  }
+  /** Is the page longer than the window? Then its buttons stay at the bottom edge. */
+  fit() {
+    this.root.classList.toggle('long', this.root.scrollHeight > this.root.clientHeight + 1);
   }
   get open() {
     return this.name !== '';
@@ -48,6 +54,8 @@ export class Menu {
     const s = this[name](...args);
     this.root.classList.toggle('full', ['settings', 'controls'].includes(name));
     this.root.replaceChildren(s);
+    this.root.classList.remove('long');
+    this.fit();
     this.root.scrollTop = 0;
     const first = s.querySelector('[data-first]') || s.querySelector('button');
     if (this.input.device !== 'touch') first?.focus({ preventScroll: true, focusVisible: this.input.device === 'pad' });
@@ -108,7 +116,7 @@ export class Menu {
       if (m === next) s.dataset.first = '';
       return el('li', {}, s);
     }), el('li', {}, el('button', { class: 'strip', onclick: () => this.show('free') }, el('span', {}, el('b', {}, 'Any'), 'Your choice'), el('span', {}, el('b', {}, 'Free flight'), 'Fly, swing or steal'), el('span', { class: 'when' }, 'Open'), el('span', { class: 'cargo' }, 'Nothing on board'))));
-    return el('section', { class: 'screen' }, el('h1', {}, 'Magpie'), el('p', { class: 'lead' }, 'Somebody is stealing the islands’ relief planes. You steal them back.'), list, this.links());
+    return el('section', { class: 'screen board' }, el('h1', {}, 'Magpie'), el('p', { class: 'lead' }, 'Somebody is stealing the islands’ relief planes. You steal them back.'), list, this.links());
   }
   links() {
     const go = (name) => () => {
@@ -122,7 +130,7 @@ export class Menu {
     return el('section', { class: 'screen' },
       el('h2', {}, m.name),
       el('p', { class: 'lead' }, m.brief),
-      el('div', { style: 'margin-top:28px' }, this.strip(m, { button: false, pen: this.penFor(m) })),
+      el('div', { class: 'one' }, this.strip(m, { button: false, pen: this.penFor(m) })),
       el('div', { class: 'row' },
         at && el('button', { class: 'btn go', 'data-first': true, onclick: () => this.on.fly(m.id, at) }, `Carry on from ${PHASE[at]}`),
         el('button', { class: at ? 'btn' : 'btn go', 'data-first': !at, onclick: () => this.on.fly(m.id, null) }, at ? 'From the start' : 'Go'),
@@ -133,9 +141,9 @@ export class Menu {
   }
   free() {
     const o = this.state.free;
-    return el('section', { class: 'screen' },
+    return el('section', { class: 'screen free' },
       el('h2', {}, 'Free flight'),
-      el('p', { class: 'lead' }, 'Three stolen aircraft are out there on their rounds. Take one in flight and bring it down, or just fly.'),
+      el('p', { class: 'lead' }, 'Three stolen aircraft are out there on their rounds. Take one back, or just fly.'),
       this.picker('craft', 'Aircraft', CRAFT, o.craft, (v) => (o.craft = v)),
       this.picker('place', 'Island', Object.entries(PLACES).map(([k, p]) => [k, p.name]), o.place, (v) => (o.place = v)),
       this.picker('start', 'Start', STARTS, o.start, (v) => (o.start = v)),
@@ -147,10 +155,10 @@ export class Menu {
     const row = (id, text, input, flat) => el('div', { class: 'set' + (flat ? ' flat' : '') }, el('label', { for: id }, text), Object.assign(input, { id }));
     const range = (k, min, max, step) => el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(s[k]), oninput: set(k) });
     const tick = (k) => el('input', { type: 'checkbox', checked: !!s[k], onchange: set(k) });
-    return el('section', { class: 'screen' },
+    return el('section', { class: 'screen sets' },
       el('h2', {}, 'Settings'),
       this.picker('picture', 'Picture', [['auto', 'Automatic'], ['low', 'Fast'], ['medium', 'Balanced'], ['high', 'Best']], s.picture, (v) => this.on.set('picture', v)),
-      el('div', { style: 'margin-top:18px' },
+      el('div', { class: 'all' },
         row('s-vol', 'Sound', range('volume', 0, 1, 0.05)),
         row('s-mus', 'Music', range('music', 0, 1, 0.05)),
         row('s-look', 'Look speed', range('sens', 0.3, 2.5, 0.1)),
@@ -162,7 +170,7 @@ export class Menu {
   controls() {
     const d = this.input.device;
     return el('section', { class: 'screen wide' }, el('h2', {}, 'Controls'),
-      el('div', { class: 'guide' }, ...GUIDE.map(([t, rows]) => el('div', {}, el('h3', {}, t), el('dl', {}, ...rows.map(([text, acts]) => el('div', {}, el('dt', {}, text), el('dd', {}, ...acts.flatMap((a) => label(d, a)).map((k) => el('kbd', {}, k))))))))),
+      el('div', { class: 'guide' }, ...GUIDE.map(([t, rows]) => el('div', {}, el('h3', {}, t), el('dl', {}, ...rows.map(([text, acts, thumbs]) => el('div', {}, el('dt', {}, text), el('dd', {}, ...((d === 'touch' && thumbs) || acts.flatMap((a) => label(d, a))).map((k) => el('kbd', {}, k))))))))),
       el('div', { class: 'row' }, el('button', { class: 'btn go', onclick: () => this.back() }, 'Done')));
   }
   pause(m) {

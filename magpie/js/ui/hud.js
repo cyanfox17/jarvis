@@ -8,6 +8,10 @@ import { label } from './keys.js';
 const INK = 'rgba(8,16,20,', WHITE = 'rgba(255,255,255,', HOT = '#ff5a36';
 const FONT = '"B612", "Segoe UI", system-ui, sans-serif';
 const $ = (id) => document.getElementById(id);
+// Places for an arrow that cannot sit where it should: pixels along the edge, pixels in from it, the nearest first
+const NUDGE = [];
+for (let i = 0; i <= 240; i += 20) for (let j = 0; j <= 160; j += 16) NUDGE.push([j, i], [-j, i]);
+NUDGE.sort((a, b) => Math.abs(a[0]) + a[1] * 1.3 - Math.abs(b[0]) - b[1] * 1.3);
 const _p = new V3(), _q = new V3(), _v = new V3(), _f = new V3(), _r = new V3(), _u = new V3();
 const put = (el, text) => {
   if (el.t !== text) el.textContent = el.t = text;
@@ -24,8 +28,12 @@ export class Hud {
     this.aim = { x: 0, y: 0, k: 0, s: 18 };
     this.k = 0;
     this.quiet = 0; // seconds left with the instruments dead
+    this.touch = null; // the thumb controls, where there are any
+    this.said = []; // boxes of the words on the page
+    this.sat = 0; // seconds at the controls
     this.taken = []; // boxes already filled, this frame: x0, y0, x1, y1, is it the flight marker, whose mark is it
     this.spots = new WeakMap(); // where each mark's name was put last
+    this.nudged = new WeakMap(); // and its arrow
     this.el = Object.fromEntries(['goal', 'goalText', 'prompt', 'promptKeys', 'promptText', 'radio', 'radioWho', 'radioText', 'boss', 'bossName', 'bossBar', 'notice', 'verdict', 'verdictText', 'verdictHint', 'card', 'cardName', 'cardNote', 'low'].map((k) => [k, $(k)]));
     this.note = 0;
     this.resize();
@@ -38,6 +46,7 @@ export class Hud {
     this.canvas.height = Math.round(this.h * d);
     this.d = d;
     this.small = this.w < 720 || this.h < 480;
+    this.eye = this.h > this.w ? Math.max(this.h * 0.37, 238) : this.h * 0.3; // height of the readings on a little screen: upright, the words come first
   }
   /** A short line at the top right: saved, delivered. */
   notice(text, secs = 2.6) {
@@ -107,7 +116,7 @@ export class Hud {
   /** The first of these spots for a mark's name that covers nothing. `shy`: of the flight marker, too. */
   place(mark, spots, half, dt, shy) {
     const was = this.spots.get(mark) || { i: 0, age: 9 };
-    const free = (s, pad, all) => s && !this.taken.some(([x0, y0, x1, y1, soft, own]) => (all || !soft) && own !== mark && s[0] + half + pad > x0 && s[0] - half - pad < x1 && s[1] + 8 + pad > y0 && s[1] - 8 - pad < y1);
+    const free = (s, pad, all) => s && s[1] > 12 && s[1] < this.h - 12 && !this.taken.some(([x0, y0, x1, y1, soft, own]) => (all || !soft) && own !== mark && s[0] + half + pad > x0 && s[0] - half - pad < x1 && s[1] + 8 + pad > y0 && s[1] - 8 - pad < y1);
     // Names do not hop about: one that has just moved stays, even if the flight marker brushes it,
     // and goes back to a better spot only when that is well clear
     const settled = (was.age += dt) > 2.5, stuck = !free(spots[was.i], 0, false);
@@ -128,7 +137,8 @@ export class Hud {
     this.k = damp(this.k, live ? 1 : 0, live ? 5 : 14, dt);
     c.setTransform(this.d, 0, 0, this.d, 0, 0);
     c.clearRect(0, 0, this.w, this.h);
-    this.taken.length = 0;
+    this.taken = [...this.said, ...(this.touch?.boxes || [])];
+    if (!seat) this.sat = 0;
     if (this.k > 0.02 && playing) {
       if (seat) this.flying(dt, G, p.base, rig.cockpit);
       else this.onFoot(dt, G, p);
@@ -170,7 +180,7 @@ export class Hud {
     if (line?.leave && (p.base.flight.onGround ? p.base.speed > 3 : this.seated > 7)) line = null;
     show(e.prompt, !!line);
     if (line) {
-      const keys = line.action ? label(dev, line.action) : [], id = dev + (line.action || '') + keys.join();
+      const keys = line.action ? (dev === 'touch' && this.touch?.name(line.action)) || label(dev, line.action) : [], id = dev + (line.action || '') + keys.join();
       if (e.promptKeys.t !== id) {
         e.promptKeys.t = id;
         e.promptKeys.replaceChildren(...keys.map((k) => Object.assign(document.createElement('kbd'), { textContent: k })));
@@ -193,6 +203,24 @@ export class Hud {
     if (o?.type === 'lose') {
       put(e.verdictText, o.why);
       put(e.verdictHint, 'Back to the last checkpoint');
+    }
+    this.measure();
+  }
+  /** Where the words on the page are, looked up again whenever they change. */
+  measure() {
+    const e = this.el, on = [e.goal, e.prompt, e.radio, e.boss, e.notice].filter((el) => el.on);
+    const key = [this.w, this.h, e.low.className, document.body.className, ...on.map((el) => el.textContent)].join('|');
+    if (key === this.key) return;
+    this.key = key;
+    const range = document.createRange();
+    this.said = [];
+    for (const el of on) {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        range.selectNodeContents(walk.currentNode);
+        for (const r of range.getClientRects()) if (r.width > 4) this.said.push([r.left - 3, r.top, r.right + 3, r.bottom]);
+      }
+      if (el === e.boss) this.said.push(((r) => [r.left, r.top, r.right, r.bottom])(e.bossBar.parentElement.getBoundingClientRect()));
     }
   }
 
@@ -260,10 +288,14 @@ export class Hud {
     // Speed and height, when falling is the business at hand
     const fly = p.state === 'glide' || p.state === 'chute' || (p.state === 'air' && p.height > 25);
     this.fall = damp(this.fall ?? 0, fly ? 1 : 0, 6, dt);
-    if (this.fall > 0.03) {
+    const low = p.height < 60 && p.vel.y < -14 ? HOT : null;
+    if (this.fall > 0.03 && this.small) {
+      this.tape({ x: 14, y: this.eye, h: 0, side: 1, v: p.vel.length(), unit: 'm/s', k: this.fall * k });
+      this.tape({ x: this.w - 14, y: this.eye, h: 0, side: -1, v: p.height, unit: 'm up', k: this.fall * k, col: low });
+    } else if (this.fall > 0.03) {
       const y = cy + Math.min(120, this.h * 0.2);
       this.text(`${Math.round(p.vel.length())} m/s`, cx - 14, y, { a: this.fall * k, align: 'right', size: 15 });
-      this.text(`${Math.round(p.height)} m up`, cx + 14, y, { a: this.fall * k, align: 'left', size: 15, col: p.height < 60 && p.vel.y < -14 ? HOT : null });
+      this.text(`${Math.round(p.height)} m up`, cx + 14, y, { a: this.fall * k, align: 'left', size: 15, col: low });
     }
   }
 
@@ -297,27 +329,31 @@ export class Hud {
     if (cockpit) return;
 
     // Tapes
-    const edge = small ? 14 : Math.max(28, this.w * 0.5 - Math.min(430, this.w * 0.33)), H = small ? 0 : Math.min(230, this.h * 0.32), y0 = small ? this.h * (this.h > this.w ? 0.37 : 0.3) : cy;
+    const edge = small ? 14 : Math.max(28, this.w * 0.5 - Math.min(430, this.w * 0.33)), H = small ? 0 : Math.min(230, this.h * 0.32), y0 = small ? this.eye : cy;
     const vref = G.pathGuide ? (G.pathGuide.glide ? 80 : sp.vapp) : 0;
     const vs = f.vel.y, gnd = Math.max(0, craft.pos.y - G.world.ground(craft.pos.x, craft.pos.z) + sp.gear[1][1]);
     this.tape({ x: edge, y: y0, h: H, side: 1, v: f.speed, unit: 'm/s', per: 3.4, step: 10, bug: vref, low: f.vs, k });
-    this.tape({ x: this.w - edge, y: y0, h: H, side: -1, v: craft.pos.y + sp.gear[1][1], unit: 'm', per: 0.62, step: 50, floor: craft.pos.y - gnd + sp.gear[1][1], k });
+    const below = y0 + (small ? 26 : H / 2 + 20);
+    // The height goes to the right, but beside the power slider rather than under it
+    const wall = Math.min(this.w, ...(this.touch?.boxes || []).filter(([x0, y0b, , y1b]) => x0 > this.w * 0.6 && y1b > y0 - 18 && y0b < below + 30).map(([x0]) => x0 + 2));
+    this.right = (this.sat += dt) < 0.3 ? wall : damp(this.right, wall, 7, dt);
+    const rx = this.right - edge;
+    this.tape({ x: rx, y: y0, h: H, side: -1, v: craft.pos.y + sp.gear[1][1], unit: 'm', per: 0.62, step: 50, floor: craft.pos.y - gnd + sp.gear[1][1], k });
     // Climb, height above ground
-    const rx = this.w - edge, below = y0 + (small ? 26 : H / 2 + 20);
     this.line(`${vs >= 0.05 ? '+' : vs <= -0.05 ? '−' : ''}${Math.abs(vs).toFixed(1)} m/s`, rx, below, { align: 'right', a: k * 0.9, size: 13, col: f.airTime > 3 && gnd < 60 && vs < -5 ? HOT : null });
     if (gnd < 400 && !f.onGround) this.line(`${Math.round(gnd)} m to ${small ? '' : 'the '}ground`, rx, below + 19, { align: 'right', a: k * 0.8, size: 13 });
     // Power, flaps, wheels
     const tx = edge, dead = !f.engineOk.some(Boolean), bits = [];
     if (dead) bits.push('No engines');
-    else bits.push(`Power ${Math.round(f.throttle * 100)}%`);
+    else if (!this.touch?.on) bits.push(`Power ${Math.round(f.throttle * 100)}%`);
     if (f.flapTarget > 0.02) bits.push(f.flapTarget > 0.9 ? 'Flaps full' : 'Flaps half');
     if (!sp.fixedGear) bits.push(f.gear > 0.98 ? 'Wheels down' : f.gear > 0.02 ? 'Wheels moving' : 'Wheels up');
     if (G.flareStock > 0) bits.push(`${G.flareStock} flares`);
     bits.forEach((b, i) => this.line(b, tx, below + i * 19, { align: 'left', a: k * (i ? 0.8 : 0.95), size: 13, col: b === 'No engines' ? HOT : null }));
-    if (f.stalled > 0.2 && !f.onGround) this.text('Stall. Nose down', cx, cy + 74, { size: 17, bold: true, a: k, col: HOT });
-    else if (G.astray) this.text('Turn back. This is the edge of the chart', cx, cy + 74, { size: 16, bold: true, a: k, col: HOT });
+    if (f.stalled > 0.2 && !f.onGround) this.text('Stall. Nose down', cx, cy + (this.h < 480 ? 46 : 74), { size: 17, bold: true, a: k, col: HOT });
+    else if (G.astray) this.text('Turn back. This is the edge of the chart', cx, cy + (this.h < 480 ? 46 : 74), { size: 16, bold: true, a: k, col: HOT });
   }
-  tape({ x, y, h, side, v, unit, per, step, bug = 0, low = 0, floor = null, k }) {
+  tape({ x, y, h, side, v, unit, per, step, bug = 0, low = 0, floor = null, k, col = null }) {
     const c = this.c, txt = Math.round(v).toString();
     if (h) {
       c.save();
@@ -372,7 +408,7 @@ export class Hud {
     const w = c.measureText(txt).width;
     c.font = `400 13px ${FONT}`;
     const u = c.measureText(unit).width + 6, x1 = side > 0 ? x + pad : x - pad - u - w;
-    this.text(txt, x1, y, { size, bold: true, a: k, align: 'left', col: low1 ? HOT : null });
+    this.text(txt, x1, y, { size, bold: true, a: k, align: 'left', col: low1 ? HOT : col });
     this.text(unit, x1 + w + 6, y + 4, { size: 13, a: k * 0.85, align: 'left' });
     this.taken.push([x1 - 2, y - 13, x1 + w + u, y + 13]);
     if (h) this.taken.push(side > 0 ? [x - 6, y - h / 2, x + 46, y + h / 2] : [x - 46, y - h / 2, x + 6, y + h / 2]);
@@ -455,7 +491,10 @@ export class Hud {
     c.moveTo(x, y - 4);
     c.lineTo(x, y + 4);
     this.stroke(k, 1.6);
-    if (on) this.text('Drop now', x, Math.min(y - 26, this.h * 0.78), { size: 17, bold: true, a: k, col: HOT });
+    if (!on) return;
+    const ty = Math.min(y - 26, this.h * 0.78), half = this.width('Drop now', 17, true) / 2;
+    this.text('Drop now', x, ty, { size: 17, bold: true, a: k, col: HOT });
+    this.taken.push([x - half, ty - 9, x + half, ty + 9]);
   }
   missiles(G, craft, k, cx, cy) {
     const c = this.c;
@@ -473,7 +512,7 @@ export class Hud {
         c.beginPath();
         c.arc(cx, cy, R, a - 0.17, a + 0.17);
         this.stroke(k * pulse, 5, HOT);
-        this.text(`Missile ${Math.round(d)} m`, clamp(cx + Math.cos(a) * (R + 30), 70, this.w - 70), clamp(cy + Math.sin(a) * (R + 26), 40, this.h - 130), { size: 14, bold: true, a: k, col: HOT });
+        this.text(`Missile ${Math.round(d)} m`, clamp(cx + Math.cos(a) * (R + 30), 70, this.w - 70), clamp(cy + Math.sin(a) * (R + 26), 40, this.h - (this.h < 480 ? 154 : 130)), { size: 14, bold: true, a: k, col: HOT });
       }
     }
     for (const d of G.drones) if (d.alive && this.at(d.pos, _o)) {
@@ -489,10 +528,20 @@ export class Hud {
 
   // ---------------------------------------------------------------- objective markers
   markers(dt, G, p, seat) {
-    const names = [];
+    const names = [], little = this.h < 480 || this.w < 480, spot = (m) => (typeof m.at === 'function' ? m.at() : m.at);
     this.clear = seat ? damp(this.clear || 0, this.gate || 0, 3, dt) : 0;
+    // A little screen has room for one name: the next one ahead. The others are just diamonds.
+    if (little && G.marks.length > 1) {
+      const far = (m) => {
+        const at = spot(m);
+        if (!at) return Infinity;
+        _v.subVectors(at, p.pos);
+        return _v.length() * (_v.dot(p.vel) < 0 ? 4 : 1) * (m === this.next ? 0.85 : 1);
+      };
+      this.next = G.marks.reduce((a, b) => (far(b) < far(a) ? b : a));
+    } else this.next = null;
     for (const m of G.goalMark ? [...G.marks, G.goalMark] : G.marks) {
-      const at = typeof m.at === 'function' ? m.at() : m.at;
+      const at = spot(m), plain = this.next && m !== this.next && m !== G.goalMark;
       if (!at) continue;
       const d = at.distanceTo(p.pos);
       let k = this.k * (m.kind === 'drop' ? 1 : smooth(3, 9, d));
@@ -501,7 +550,7 @@ export class Hud {
       if (k < 0.03) continue;
       const lift = m.kind === 'drop' ? 14 : seat ? 0 : d > 40 ? 0 : 0.6;
       const front = this.at(_q.copy(at).setY(at.y + lift), _o), c = this.c;
-      const mx = 46, top = Math.min(92, this.h * 0.16), bot = Math.min(this.small ? 190 : 120, this.h * 0.24);
+      const mx = 46, top = this.h < 480 ? 26 : Math.min(92, this.h * 0.16), bot = Math.min(this.small ? 190 : 120, this.h * 0.24);
       const inside = front && _o.x > mx && _o.x < this.w - mx && _o.y > top && _o.y < this.h - bot;
       const far = m.blind ? '' : d > 1500 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
       if (inside) {
@@ -521,15 +570,28 @@ export class Hud {
           c.globalAlpha = 1;
           this.taken.push([_o.x - s, _o.y - s, _o.x + s, _o.y + s, false, m]);
         }
-        names.push({ m, d, k, far, clear, mx: _o.x, my: _o.y });
-      } else {
+        if (!plain) names.push({ m, d, k, far, clear, mx: _o.x, my: _o.y });
+      } else if (!plain) {
         // Off the picture: an arrow at the edge
         const cx = this.w / 2, cy = this.h / 2;
         let dx = _o.x - cx, dy = _o.y - cy;
         if (!front) dy = Math.abs(dy) + 40;
-        const q = Math.min((this.w / 2 - mx) / Math.max(1, Math.abs(dx)), (dy < 0 ? cy - top : cy - bot) / Math.max(1, Math.abs(dy))), x = cx + dx * q, a = Math.atan2(dy, dx);
-        let y = cy + dy * q;
-        for (const [x0, y0, x1, y1] of this.taken) if (x + 74 > x0 && x - 74 < x1 && y + 14 > y0 && y - 14 < y1) y = y1 + 18;
+        const q = Math.min((this.w / 2 - mx) / Math.max(1, Math.abs(dx)), (dy < 0 ? cy - top : cy - bot) / Math.max(1, Math.abs(dy))), a = Math.atan2(dy, dx), u = Math.cos(a), v = Math.sin(a);
+        const words = far || m.label || '', wide = this.width(words), away = u < -0.5 ? wide / 2 : u > 0.5 ? -wide / 2 : 0;
+        const box = (x, y) => [Math.min(x - 14, x - u * 20 + away - wide / 2), Math.min(y - 14, y - v * 22 - 8), Math.max(x + 14, x - u * 20 + away + wide / 2), Math.max(y + 14, y - v * 22 + 8)];
+        // It covers no reading, no words and no button: it moves along the edge, or a little further in
+        const x0 = cx + dx * q, y0 = cy + dy * q, side = this.w / 2 - Math.abs(dx * q) < mx + 1;
+        const to = ([along, inside]) => (side ? [x0 - Math.sign(dx) * inside, y0 + along] : [x0 + along, y0 - Math.sign(dy) * inside]);
+        const clear = (n) => {
+          const b = box(...to(NUDGE[n]));
+          return b[0] > 3 && b[1] > 3 && b[2] < this.w - 3 && b[3] < this.h - 3 && !this.taken.some((t) => t[2] > b[0] - 5 && t[0] < b[2] + 5 && t[3] > b[1] - 4 && t[1] < b[3] + 4);
+        };
+        let n = this.nudged.get(m) || 0;
+        if (n && clear(0)) n = 0;
+        if (!clear(n)) n = Math.max(0, NUDGE.findIndex((_, i) => clear(i)));
+        this.nudged.set(m, n);
+        const [x, y] = to(NUDGE[n]), b = box(x, y);
+        this.taken.push(b);
         c.save();
         c.translate(x, y);
         c.rotate(a);
@@ -546,8 +608,7 @@ export class Hud {
         c.fill();
         c.globalAlpha = 1;
         c.restore();
-        const u = Math.cos(a);
-        this.text(far || m.label, x - u * 20, y - Math.sin(a) * 22, { size: 13, a: k * 0.9, align: u < -0.5 ? 'left' : u > 0.5 ? 'right' : 'center' });
+        this.text(words, x - u * 20, y - v * 22, { size: 13, a: k * 0.9, align: u < -0.5 ? 'left' : u > 0.5 ? 'right' : 'center' });
       }
     }
     // A name goes above its mark, or in the air under it, the nearest first. Only an instrument in
@@ -563,6 +624,8 @@ export class Hud {
         for (const at of [mx - half + 8, mx + half - 8, a - half - 12, b + half + 12]) spots.push(a < b && at > half + 5 && at < this.w - half - 5 && [at, y]);
       }
       for (let n = 1; n < 5; n++) spots.push([x, y - n * 17]);
+      for (let n = 1; n < 4; n++) spots.push([x, my + 22 + n * 17]);
+      for (const at of [mx + half + 16, mx - half - 16]) if (at > half + 5 && at < this.w - half - 5) spots.push([at, my]);
       const [tx, ty] = this.place(m, spots, half, dt, shy);
       this.text(words, tx, ty, { size: 13, a: k * 0.95, bold: !!name });
     }

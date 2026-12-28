@@ -26,6 +26,7 @@ export class Input {
     this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
     this.edge = { x: 0, y: 0 };
     this.padHeld = {};
+    this.tapped = -1e9;
     this.onDevice = () => {};
     const on = (t, e, f, o) => t.addEventListener(e, f, o);
     on(window, 'keydown', (e) => {
@@ -38,8 +39,11 @@ export class Input {
     });
     on(window, 'keyup', (e) => this.keys.delete(e.code));
     on(window, 'blur', () => this.release());
+    // A tap on the picture itself, where no controls are up, skips the scene. The mouse click that
+    // browsers make up after a tap is not a mouse.
+    on(canvas, 'pointerdown', (e) => e.pointerType === 'touch' && this.active && (this.pressed.ok = true));
     on(canvas, 'mousedown', (e) => {
-      if (!this.active) return;
+      if (!this.active || performance.now() - this.tapped < 1000) return;
       this.setDevice('keys');
       this.wantLock();
       if (e.button === 0) this.pressed.hook = this.mouse.left = true;
@@ -74,7 +78,13 @@ export class Input {
       if (was && !this.locked && this.active) this.onUnlock?.();
     });
     on(document, 'pointerlockerror', () => (this.free = true));
-    on(window, 'pointerdown', (e) => e.pointerType === 'touch' && this.setDevice('touch'), true);
+    const touched = (e) => {
+      if (e.pointerType !== 'touch') return;
+      this.tapped = performance.now();
+      this.setDevice('touch');
+    };
+    on(window, 'pointerdown', touched, true);
+    on(window, 'pointerup', touched, true);
     on(window, 'wheel', (e) => this.active && (this.wheel = Math.sign(e.deltaY)), { passive: true });
   }
   setDevice(d) {

@@ -6,10 +6,10 @@ export const LABELS = {
 };
 export const label = (device, action) => LABELS[device]?.[action] || LABELS.keys[action] || [];
 
-/** The controls page: groups of [words, actions]. */
+/** The controls page: groups of [words, actions, what the buttons say on a touch screen if that depends]. */
 export const GUIDE = [
-  ['On foot', [['Move', ['move']], ['Look', ['look']], ['Jump, and climb ledges', ['jump']], ['Hit, open hatches', ['act']]]],
-  ['On the line', [['Fire the hook, or let go', ['hook']], ['Reel in and climb', ['reel']], ['Let out line', ['pay']], ['Push the swing', ['move']], ['Leap off', ['jump']]]],
-  ['Falling', [['Wingsuit, or fold it', ['jump']], ['Dive and flare', ['move']], ['Parachute', ['act']]]],
+  ['On foot', [['Move', ['move']], ['Look', ['look']], ['Jump, and climb ledges', ['jump']], ['Hit, open hatches', ['act'], ['Hit', 'Open']]]],
+  ['On the line', [['Fire the hook, or let go', ['hook'], ['Hook', 'Let go']], ['Reel in and climb', ['reel']], ['Let out line', ['pay']], ['Push the swing', ['move']], ['Leap off', ['jump'], ['Leap']]]],
+  ['Falling', [['Wingsuit, or fold it', ['jump'], ['Wings', 'Fold']], ['Dive and flare', ['move']], ['Parachute', ['act'], ['Chute']]]],
   ['Flying', [['Nose and bank', ['move']], ['More power', ['throttle']], ['Less power', ['throttleDown']], ['Rudder', ['rudder']], ['Flaps', ['flaps']], ['Wheels', ['gear']], ['Brake, on the ground', ['brake']], ['Cockpit view', ['camera']], ['Flares', ['flare']], ['Drop cargo', ['drop']]]],
 ];

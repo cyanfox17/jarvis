@@ -15,6 +15,7 @@ export class Touch {
     this.input = input;
     this.t = input.touch;
     this.set = '';
+    this.boxes = []; // where the controls are on the screen, for everything that has to keep clear of them
     const el = (cls, parent = root) => parent.appendChild(Object.assign(document.createElement('div'), { className: cls }));
     this.zone = el('t-zone');
     this.base = el('t-base');
@@ -134,10 +135,30 @@ export class Touch {
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     return b;
   }
+  /** What the button for this says just now, or nothing. */
+  name(action) {
+    const b = this.on && [...this.pad.children].find((b) => b.dataset.name === action && !b.hidden);
+    return b ? [b.textContent] : null;
+  }
+  /** Measures the controls again whenever something about them has changed. */
+  measure() {
+    const all = this.on ? [...this.root.querySelectorAll('.t-btn:not([hidden]), .t-lever:not([hidden]), .t-pause')] : [];
+    const key = innerWidth + 'x' + innerHeight + all.map((b) => b.className + b.dataset.name + b.textContent).join();
+    if (key === this.key) return;
+    this.key = key;
+    this.boxes = all.map((b) => {
+      const r = b.getBoundingClientRect();
+      return [r.left, r.top - (b === this.lever ? 22 : 0), r.right, r.bottom]; // the slider has its name above it
+    });
+  }
   update(G, on) {
     const live = on && this.input.device === 'touch';
     if (this.on !== live) this.root.classList.toggle('on', (this.on = live));
-    if (!live) return;
+    if (live) this.dress(G);
+    this.measure();
+  }
+  /** The right buttons for the moment. */
+  dress(G) {
     const p = G.player, s = p.state, set = s === 'seat' ? 'fly' : s === 'line' ? 'line' : (s === 'air' && !p.base && p.height > 9) || s === 'glide' || s === 'chute' ? 'air' : 'foot';
     if (set !== this.set) {
       this.set = set;

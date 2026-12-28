@@ -1,7 +1,7 @@
 // Puts it together: loads the world, runs the clock, and moves between the board and the game.
 import { THREE, V3, clamp, smooth } from './core/math.js';
 import { Input } from './core/input.js';
-import { Stage } from './gfx/stage.js';
+import { Stage, inHand } from './gfx/stage.js';
 import { Air } from './gfx/air.js';
 import { Clouds } from './gfx/clouds.js';
 import { Lamps } from './gfx/lamps.js';
@@ -57,7 +57,7 @@ const step = (k, note) => {
 function pickTier() {
   const want = state.settings.picture;
   if (want !== 'auto') return want;
-  if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900) return 'low';
+  if (inHand()) return 'phone';
   let name = '';
   try {
     const gl = document.createElement('canvas').getContext('webgl2'), x = gl.getExtension('WEBGL_debug_renderer_info');
@@ -255,7 +255,7 @@ async function start(hot = {}) {
       },
     },
   });
-  const touch = new Touch($('touch'), input, pause);
+  const touch = (hud.touch = new Touch($('touch'), input, pause));
   input.onDevice = (d) => document.body.classList.toggle('on-touch', d === 'touch');
   input.onDevice(input.device);
   input.onUnlock = () => setTimeout(pause, 0);
@@ -396,12 +396,13 @@ async function start(hot = {}) {
     }
     stage.render(air.exposure, real);
     if (++frames > 90) stage.tune(ms);
-    if (stage.slow > 2 && state.settings.picture === 'auto' && tier !== 'low') retier(tier === 'high' ? 'medium' : 'low');
+    if (stage.pace.stuck > 2 && state.settings.picture === 'auto' && tier !== 'low') retier(tier === 'high' ? 'medium' : 'low');
     input.clear();
   }
 
   addEventListener('resize', () => {
     stage.resize();
+    stage.pace.rest();
     hud.resize();
   });
   document.addEventListener('visibilitychange', () => {
